@@ -1,0 +1,243 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { MarketItem, MarketSnapshot, Route, RouteOptions } from '../engine/types';
+import { CASH_OUT, DEFAULT_OPTIONS, findRoutes } from '../engine/routes';
+import { searchItems } from '../engine/search';
+import { sampleSnapshot } from '../data/sample';
+
+const load = <T,>(key: string, fallback: T): T => {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : (JSON.parse(v) as T);
+  } catch {
+    return fallback;
+  }
+};
+const save = (key: string, v: unknown) => localStorage.setItem(key, JSON.stringify(v));
+
+function fmtNum(n: number): string {
+  if (!Number.isFinite(n)) return '-';
+  const a = Math.abs(n);
+  if (a >= 1000) return n.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  if (a >= 10) return n.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  if (a >= 1) return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return n.toLocaleString(undefined, { maximumSignificantDigits: 3 });
+}
+const fmtPct = (p: number) => `${p >= 0 ? '+' : ''}${(p * 100).toFixed(1)}%`;
+
+export function App() {
+  const [league, setLeague] = useState<string>(() => load('league', ''));
+  const [leagues, setLeagues] = useState<string[]>([]);
+  const [snapshot, setSnapshot] = useState<MarketSnapshot | null>(null);
+  const [status, setStatus] = useState<string>('');
+  const [loading, setLoading] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<string | null>(() => load('selected', null));
+  const [amount, setAmount] = useState<number>(1);
+  const [opts, setOpts] = useState<RouteOptions>(() => ({ ...DEFAULT_OPTIONS, ...load<Partial<RouteOptions>>('opts-v2', {}) }));
+  const [showFocus, setShowFocus] = useState(false);
+
+  useEffect(() => save('opts-v2', opts), [opts]);
+  useEffect(() => save('selected', selected), [selected]);
+
+  async function refresh(force: boolean, leagueName = league) {
+    if (!leagueName) return;
+    if (!window.exchange) {
+      setSnapshot(sampleSnapshot());
+      setStatus('Running outside the desktop app, showing sample data.');
+      return;
+    }
+    setLoading(true);
+    setStatus(force ? 'Fetching fresh prices from poe.ninja...' : 'Loading prices...');
+    try {
+      const s = await window.exchange.loadMarket(leagueName, force);
+      setSnapshot(s);
+      save('league', leagueName);
+      const skipped = s.errors?.length ? ` (${s.errors.length} categories unavailable)` : '';
+      setStatus(`${s.cached ? 'Cached' : 'Fresh'} prices for ${s.league}${skipped}`);
+    } catch (e) {
+      setStatus(`Could not load prices: ${(e as Error).message}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!window.exchange) {
+      setSnapshot(sampleSnapshot());
+      setStatus('Running outside the desktop app, showing sample data.');
+      return;
+    }
+    window.exchange.listLeagues().then((ls) => {
+      setLeagues(ls);
+      // First run: start on the current challenge league (poe.ninja lists it first).
+      const pickLeague = league || ls[0] || 'Standard';
+      if (!league) setLeague(pickLeague);
+      refresh(false, pickLeague);
+    }).catch(() => refresh(false, league || 'Standard'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const byId = useMemo(() => new Map((snapshot?.items ?? []).map((i) => [i.id, i])), [snapshot]);
+  const suggestions = useMemo(() => (snapshot && query ? searchItems(snapshot.items, query, 12) : []), [snapshot, query]);
+  const source = selected ? byId.get(selected) : undefined;
+  const routes = useMemo(
+    () => (snapshot && source ? findRoutes(snapshot, source.id, amount || 1, opts) : []),
+    [snapshot, source, amount, opts],
+  );
+  const loops = routes.filter((r) => r.target === source?.id && r.profit > 0);
+  const trades = routes.filter((r) => r.target !== source?.id);
+  const best = trades[0];
+
+  const exalted = byId.get('exalted');
+  const price = (refValue: number) => {
+    if (!snapshot) return '';
+    if (refValue >= 1 || !exalted) return `${fmtNum(refValue)} div`;
+    return `${fmtNum(refValue / exalted.value)} ex`;
+  };
+
+  const pick = (item: MarketItem) => {
+    setSelected(item.id);
+    setQuery('');
+    setShowFocus(false);
+  };
+
+  const name = (id: string) => byId.get(id)?.name ?? id;
+  const Icon = ({ id }: { id: string }) => {
+    const it = byId.get(id);
+    return it?.icon ? <img className="icon" src={it.icon} alt="" /> : <span className="icon placeholder" />;
+  };
+  const RouteChain = ({ r }: { r: Route }) => (
+    <span className="chain">
+      {r.steps.map((s, i) => (
+        <span key={i} className="hop">
+          {i === 0 && <Icon id={s.from} />}
+          <span className="arrow" title={`1 ${name(s.from)} = ${fmtNum(s.rate)} ${name(s.to)}${s.volume !== undefined ? ` · ${fmtNum(s.volume)} div traded last hour` : ''}`}>→</span>
+          <Icon id={s.to} />
+          <span className="hopname">{name(s.to)}</span>
+        </span>
+      ))}
+    </span>
+  );
+
+  return (
+    <div className="app">
+      <header>
+        <div className="brand">ExileStreetBets</div>
+        <div className="league">
+          <label>League</label>
+          <input list="leagues" value={league} onChange={(e) => setLeague(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && refresh(true)} />
+          <datalist id="leagues">{leagues.map((l) => <option key={l} value={l} />)}</datalist>
+          <button onClick={() => refresh(true)} disabled={loading}>{loading ? 'Loading...' : 'Refresh prices'}</button>
+          <button className="ghost" onClick={() => { setSnapshot(sampleSnapshot()); setStatus('Showing made-up sample data.'); }}>Sample data</button>
+        </div>
+      </header>
+
+      <div className={`status ${snapshot?.source === 'sample' ? 'warn' : ''}`}>
+        {snapshot?.source === 'sample' && <strong>SAMPLE DATA, not real prices. </strong>}
+        {status}
+        {snapshot && snapshot.source !== 'sample' && <> · updated {new Date(snapshot.fetchedAt).toLocaleTimeString()} · {snapshot.items.length} items, {snapshot.pairs.length} trade pairs</>}
+      </div>
+
+      <section className="controls">
+        <div className="search">
+          <input
+            placeholder="Search an item, e.g. Omen of Whittling"
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setShowFocus(true); }}
+            onFocus={() => setShowFocus(true)}
+            onKeyDown={(e) => e.key === 'Enter' && suggestions[0] && pick(suggestions[0])}
+          />
+          {showFocus && suggestions.length > 0 && (
+            <ul className="suggestions">
+              {suggestions.map((s) => (
+                <li key={s.id} onMouseDown={() => pick(s)}>
+                  <Icon id={s.id} /> <span>{s.name}</span> <span className="muted">{s.category} · {price(s.value)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <label>Amount <input type="number" min={1} value={amount} onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))} /></label>
+        <label title="Most trades in one route">Max trades
+          <select value={opts.maxHops} onChange={(e) => setOpts({ ...opts, maxHops: Number(e.target.value) })}>
+            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+        <label title="Value lost on every trade to spread and slippage">Loss per trade %
+          <input type="number" min={0} max={50} step={0.5} value={opts.feePerTrade * 100} onChange={(e) => setOpts({ ...opts, feePerTrade: Math.max(0, Number(e.target.value)) / 100 })} />
+        </label>
+        <label title="Spendable: only show routes that end in Divine, Exalted or Chaos. Any item: also show trades into other items, valued at poe.ninja prices.">Show
+          <select value={opts.targets?.length ? 'cash' : 'all'} onChange={(e) => setOpts({ ...opts, targets: e.target.value === 'cash' ? CASH_OUT : [] })}>
+            <option value="cash">Spendable currency</option>
+            <option value="all">Any item</option>
+          </select>
+        </label>
+        <label title="Ignore pairs that traded less than this much in the last hour (in divines)">Min volume (div)
+          <input type="number" min={0} step={1} value={opts.minVolume} onChange={(e) => setOpts({ ...opts, minVolume: Math.max(0, Number(e.target.value)) })} />
+        </label>
+        <label title="Ignore pairs whose rate is more than this many times off poe.ninja's prices (fat-fingered trades). 0 = off.">Max price gap ×
+          <input type="number" min={0} step={0.1} value={opts.maxDeviation ?? 0} onChange={(e) => setOpts({ ...opts, maxDeviation: Math.max(0, Number(e.target.value)) })} />
+        </label>
+        <button className="ghost" onClick={() => setOpts(DEFAULT_OPTIONS)}>Reset</button>
+      </section>
+
+      {!source && <div className="empty">Search for an item to see what it trades into best.</div>}
+
+      {source && (
+        <main>
+          <div className="item-head">
+            <Icon id={source.id} />
+            <div>
+              <h2>{amount} × {source.name}</h2>
+              <div className="muted">Fair value {price(source.value * amount)} · {source.category}</div>
+            </div>
+          </div>
+
+          {best ? (
+            <div className={`best ${best.profit > 0 ? 'up' : 'down'}`}>
+              <div className="label">Best exchange {best.steps.length > 1 && <span className="badge" title="Multi-step routes chain hourly average rates, so treat them as leads to check in game">multi-step</span>}</div>
+              <div className="big">
+                {fmtNum(best.amountOut)} × {name(best.target)}
+                <span className="pct">{fmtPct(best.profit)}</span>
+              </div>
+              <div className="muted">
+                Worth {price(best.valueOut)} vs {price(best.valueIn)} fair value · <RouteChain r={best} />
+              </div>
+            </div>
+          ) : (
+            <div className="empty">No trade pairs found for this item with the current filters.</div>
+          )}
+
+          {loops.length > 0 && (
+            <div className="loops">
+              <strong>Arbitrage loop:</strong> trade around and come back with {fmtNum(loops[0].amountOut)} × {source.name} ({fmtPct(loops[0].profit)}) · <RouteChain r={loops[0]} />
+            </div>
+          )}
+
+          <table>
+            <thead>
+              <tr><th>You get</th><th>Route</th><th className="num">Amount</th><th className="num">Worth</th><th className="num">vs fair value</th></tr>
+            </thead>
+            <tbody>
+              {trades.map((r) => (
+                <tr key={r.target}>
+                  <td><Icon id={r.target} /> {name(r.target)}</td>
+                  <td><RouteChain r={r} />{r.steps.length > 1 && <span className="badge">multi-step</span>}</td>
+                  <td className="num">{fmtNum(r.amountOut)}</td>
+                  <td className="num">{price(r.valueOut)}</td>
+                  <td className={`num ${r.profit > 0.0005 ? 'up' : r.profit < -0.0005 ? 'down' : ''}`}>{fmtPct(r.profit)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="note">
+            "vs fair value" compares what you end with to poe.ninja's price for what you put in. Trade rates are last
+            hour's averages from GGG's currency exchange (via poe2scout), so they show where the market has been, not a
+            guaranteed price. Multi-step routes compound that uncertainty: check the live exchange in game before trading.
+            Hover an arrow to see the rate and volume of each trade.
+          </p>
+        </main>
+      )}
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactElement } from 'react';
-import type { MarketItem, MarketSnapshot } from '../engine/types';
+import type { MarketItem, MarketSnapshot, RouteOptions } from '../engine/types';
+import { convertHoldings, mergeHoldings, type Holding } from '../engine/convert';
 import { DEFAULT_TREND_OPTIONS, TREND_BASES, findRisers, type Trend, type TrendOptions, type TrendSignal } from '../engine/trends';
 import { fmtNum, fmtPct, loadPref, savePref } from './format';
 
@@ -47,11 +48,16 @@ function Sparkline({ series, w = 120, h = 30, big = false, labels }: { series: n
   );
 }
 
-export function InvestView({ snapshot, byId, Icon, onTrade }: {
+export function InvestView({ snapshot, byId, Icon, onTrade, onBuy, opts, holdings }: {
   snapshot: MarketSnapshot;
   byId: Map<string, MarketItem>;
   Icon: (p: { id: string }) => ReactElement;
   onTrade: (item: MarketItem) => void;
+  /** Open the Convert tab with this item as the target. */
+  onBuy: (item: MarketItem) => void;
+  /** Exchange settings, used to work out how many of each item your holdings buy. */
+  opts: RouteOptions;
+  holdings: Holding[];
 }) {
   const [prefs, setPrefs] = useState<InvestPrefs>(() => ({ ...DEFAULT_PREFS, ...loadPref<Partial<InvestPrefs>>('invest-v1', {}) }));
   const [open, setOpen] = useState<string | null>(null);
@@ -75,6 +81,18 @@ export function InvestView({ snapshot, byId, Icon, onTrade }: {
     const all = findRisers(snapshot, { ...prefs, base: baseId });
     return (prefs.hidePeaked ? all.filter((t) => t.signal !== 'peaked') : all).sort(sorters[prefs.sort]);
   }, [snapshot, prefs, baseId]);
+
+  // How many of each listed item everything in the Convert tab would buy (only when something is listed there).
+  const hasHoldings = mergeHoldings(holdings).length > 0;
+  const affordable = useMemo(() => {
+    const m = new Map<string, { amount: number; profit: number }>();
+    if (!hasHoldings) return m;
+    for (const t of trends.slice(0, 60)) {
+      const c = convertHoldings(snapshot, holdings, t.id, opts);
+      if (c.amountOut > 0) m.set(t.id, { amount: c.amountOut, profit: c.profit });
+    }
+    return m;
+  }, [snapshot, holdings, opts, trends, hasHoldings]);
 
   // the base's own move against Divine, so a "rise vs Mirror" can be read in context
   const baseVsRef = useMemo(() => {
@@ -160,6 +178,7 @@ export function InvestView({ snapshot, byId, Icon, onTrade }: {
               <th className="num" title="How far below its high in this window">From high</th>
               <th>Trend</th>
               <th>Signal</th>
+              {hasHoldings && <th className="num" title="How many your currency in the Convert tab buys, after the best trade routes">You can buy</th>}
             </tr>
           </thead>
           <tbody>
@@ -178,10 +197,14 @@ export function InvestView({ snapshot, byId, Icon, onTrade }: {
                     <td className="num">{t.fromPeak < 0.005 ? 'at high' : `-${(t.fromPeak * 100).toFixed(0)}%`}</td>
                     <td><Sparkline series={t.series} labels={dayLabels(t.series.length)} /></td>
                     <td><span className={`badge sig-${t.signal}`} title={SIGNALS[t.signal].help}>{SIGNALS[t.signal].label}</span></td>
+                    {hasHoldings && (() => {
+                      const a = affordable.get(t.id);
+                      return <td className="num" title={a ? `${fmtPct(a.profit)} vs fair value after trading` : 'No route from your currency'}>{a ? fmtNum(a.amount) : '-'}</td>;
+                    })()}
                   </tr>
                   {open === t.id && it && (
                     <tr className="detail">
-                      <td colSpan={9}>
+                      <td colSpan={hasHoldings ? 10 : 9}>
                         <div className="detail-body">
                           <Sparkline series={t.series} w={520} h={140} big labels={dayLabels(t.series.length)} />
                           <div>
@@ -190,7 +213,10 @@ export function InvestView({ snapshot, byId, Icon, onTrade }: {
                               From {worth(t.series[0])} to {worth(t.now)}. Worth {fmtNum(it.value)} div now
                               {it.volume !== undefined && <>, {fmtNum(it.volume)} div traded in the last 24h</>}.
                             </div>
-                            <button onClick={(e) => { e.stopPropagation(); onTrade(it); }}>Find the best exchange for it</button>
+                            <div className="buttons">
+                              <button onClick={(e) => { e.stopPropagation(); onBuy(it); }}>Buy it with my currency</button>
+                              <button className="ghost" onClick={(e) => { e.stopPropagation(); onTrade(it); }}>Find the best exchange for it</button>
+                            </div>
                           </div>
                         </div>
                       </td>

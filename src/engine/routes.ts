@@ -71,6 +71,7 @@ export function findRoutes(
   if (!graph.has(sourceId) || amount <= 0) return [];
 
   const keep = 1 - options.feePerTrade;
+  const via = options.via ? new Set(options.via) : null;
   const best = new Map<string, { amount: number; steps: RouteStep[] }>();
   // bestAt[node][hops] = most units of node reached in exactly that many hops; used to prune dominated paths
   const bestAt = new Map<string, number[]>();
@@ -89,6 +90,7 @@ export function findRoutes(
         best.set(e.to, { amount: got, steps: nextSteps });
       }
       if (isLoop) continue;
+      if (via && !via.has(e.to)) continue; // may end here, but not trade onwards
 
       const seen = bestAt.get(e.to) ?? [];
       let dominated = false;

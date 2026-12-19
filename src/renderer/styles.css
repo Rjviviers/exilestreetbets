@@ -53,3 +53,25 @@ td { border-bottom: 1px solid var(--line); padding: 6px 8px; }
 .empty { color: var(--muted); padding: 40px; text-align: center; }
 .note { color: var(--muted); font-size: 12px; margin-top: 14px; }
 .badge { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 4px; font-size: 10px; letter-spacing: .5px; text-transform: uppercase; background: #3a2f1c; color: var(--gold); }
+.tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.tabs button { background: transparent; color: var(--muted); border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 16px; font-size: 15px; }
+.tabs button.active { color: var(--gold); border-bottom-color: var(--gold); }
+label.check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; }
+.base-head { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.base-head .icon { width: 36px; height: 36px; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover, tr.open { background: #1f1b17; }
+tr.detail td { background: #1a1714; }
+.detail-body { display: flex; gap: 20px; align-items: center; padding: 8px 4px; }
+.detail-body button { margin-top: 10px; }
+.spark polyline { stroke: var(--muted); }
+.spark.up polyline { stroke: var(--up); }
+.spark.down polyline { stroke: var(--down); }
+.spark .dot { fill: var(--panel); stroke: var(--text); stroke-width: 2; }
+.spark { display: block; }
+.badge.sig-steady { background: #1d3322; color: var(--up); }
+.badge.sig-accelerating { background: #1d3322; color: #a6f0b0; }
+.badge.sig-peaked { background: #3a2420; color: var(--down); }
+.badge.sig-volatile { background: #3a2f1c; color: var(--gold); }
+.badge.sig-falling { background: #3a2420; color: var(--down); }
+table.invest .badge { margin-left: 0; }

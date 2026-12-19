@@ -27,3 +27,22 @@ it.skipIf(!dir)('live data end to end', () => {
       console.log(`  ${(r.profit * 100).toFixed(1)}%  ${r.amountOut.toFixed(3)} ${name(r.target)}  via ${r.steps.map((s) => name(s.to)).join(' > ')}`);
   }
 });
+
+it.skipIf(!dir)('live data: risers', async () => {
+  const { findRisers } = await import('../src/engine/trends');
+  const overviews = NINJA_CATEGORIES.filter((c) => fs.existsSync(path.join(dir!, `ninja-${c}.json`))).map((category) => ({
+    category,
+    data: JSON.parse(fs.readFileSync(path.join(dir!, `ninja-${category}.json`), 'utf8')),
+  }));
+  const snap = buildSnapshot('Conquerors of Wraeclast', overviews, null);
+  const name = (id: string) => snap.items.find((i) => i.id === id)?.name ?? id;
+  console.log('items with history:', snap.items.filter((i) => i.history).length, '/', snap.items.length);
+  for (const base of ['mirror', 'divine']) {
+    const r = findRisers(snap, { base, days: 7, minVolume: 100, minChange: 0.05 });
+    console.log(`\nRisers vs ${name(base)}: ${r.length}`);
+    for (const t of r.slice(0, 12))
+      console.log(`  ${(t.change * 100).toFixed(0).padStart(5)}%  ${(t.perDay * 100).toFixed(1).padStart(5)}%/d  up ${(t.upDays * 7).toFixed(0)}/7  ${t.signal.padEnd(12)} ${name(t.id)}  vol ${t.volume?.toFixed(0)}`);
+  }
+  const light = findRisers(snap, { base: 'mirror', days: 7, minVolume: 0, minChange: -1 }).find((t) => t.id === 'omen-of-light');
+  console.log('\nOmen of Light vs Mirror:', light?.series.map((v) => v.toExponential(3)).join(' '), light?.signal);
+});

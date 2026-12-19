@@ -6,6 +6,13 @@ export interface MarketItem {
   icon?: string;
   /** Fair value of one unit, in units of the snapshot's reference currency (usually Divine Orb). */
   value: number;
+  /**
+   * Daily value in the reference currency, oldest first, ending with today's value. Comes from poe.ninja's
+   * 7-day sparkline (8 points: the baseline a week ago plus one per day). Missing when the source has none.
+   */
+  history?: number[];
+  /** Value traded in the last 24h, in reference units, when the source reports it. */
+  volume?: number;
 }
 
 /**

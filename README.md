@@ -40,8 +40,28 @@ Data is cached for 30 minutes per league; **Refresh prices** forces a new fetch.
 | Min volume | 20 div | Ignore pairs that traded less than this in the last hour. |
 | Max price gap | 1.3× | Ignore pairs whose rate is more than this far from poe.ninja prices (fat-fingered trades). |
 
+### Invest tab
+
+Lists items that have been **gaining value against a base currency** you pick (Mirror of Kalandra by default, or
+Divine, Exalted, Chaos or any other currency). Each item's daily price comes from the 7-day trend poe.ninja sends
+with every price (no extra requests), divided by the base's own trend day by day. That matters: early in a league
+almost everything rises against Divine just because Divines get cheaper, while against Mirrors far fewer things do.
+
+| Column | Meaning |
+| --- | --- |
+| Change | How much more of the base one unit is worth than at the start of the window. |
+| Per day | Average daily growth from a log-linear fit, less jumpy than Change. |
+| Up days | Days that closed higher than the day before. |
+| Last 2 days | Is it still climbing? |
+| From high | How far below its high in the window. |
+| Signal | Steady climb, Speeding up, Jumpy, Peaked (15%+ below its high) or Falling. Thresholds are first guesses. |
+
+Defaults: last 7 days, min rise 5%, min 100 div traded in 24h, sorted by steadiest climb, peaked items hidden.
+Click a row for a bigger chart and a shortcut to the best exchange for that item.
+
 ## Caveats
 
 - Rates are last hour's averages, not live order-book prices. Treat results, especially multi-step ones, as leads to
   check on the in-game exchange.
 - poe.ninja and poe2scout endpoints are unofficial and can change.
+- The Invest tab only sees the last 7 days. A past rise is not a forecast.

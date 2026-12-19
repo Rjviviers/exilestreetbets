@@ -55,6 +55,12 @@ export interface RouteOptions {
    * missing = report every reachable item.
    */
   targets?: string[];
+  /**
+   * Only trade through these items in the middle of a route (e.g. the base currencies). Hourly average rates
+   * on thin items are often 20-30% off in both directions, so routing through them finds profits that aren't
+   * there. Missing = any item can be a middle step.
+   */
+  via?: string[];
 }
 
 export interface RouteStep {

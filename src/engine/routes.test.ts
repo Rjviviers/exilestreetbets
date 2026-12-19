@@ -106,3 +106,16 @@ describe('findRoutes', () => {
     expect(findRoutes(snap(), 'nope', 1, opts)).toEqual([]);
   });
 });
+
+describe('via', () => {
+  it('only trades onwards from the allowed middle items', () => {
+    // whittling -> exalted -> divine is the only way to divine; blocking exalted as a middle step removes it
+    const all = findRoutes(snap(), 'whittling', 1, { ...opts, targets: ['divine'] });
+    expect(all.map((r) => r.target)).toContain('divine');
+    const none = findRoutes(snap(), 'whittling', 1, { ...opts, targets: ['divine'], via: ['chaos'] });
+    const viaChaos = none.find((r) => r.target === 'divine');
+    expect(viaChaos?.steps.map((s) => s.to)).toEqual(['chaos', 'divine']);
+    const direct = findRoutes(snap(), 'whittling', 1, { ...opts, targets: ['divine'], via: [] });
+    expect(direct.find((r) => r.target === 'divine')).toBeUndefined();
+  });
+});

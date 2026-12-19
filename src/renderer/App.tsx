@@ -5,6 +5,8 @@ import { searchItems } from '../engine/search';
 import { sampleSnapshot } from '../data/sample';
 import { fmtNum, fmtPct, loadPref, savePref } from './format';
 import { InvestView } from './Invest';
+import { ConvertView, type ConvertVia } from './Convert';
+import type { Holding } from '../engine/convert';
 
 const load = loadPref;
 const save = savePref;
@@ -20,8 +22,22 @@ export function App() {
   const [amount, setAmount] = useState<number>(1);
   const [opts, setOpts] = useState<RouteOptions>(() => ({ ...DEFAULT_OPTIONS, ...load<Partial<RouteOptions>>('opts-v2', {}) }));
   const [showFocus, setShowFocus] = useState(false);
-  const [view, setView] = useState<'exchange' | 'invest'>(() => load('view', 'exchange'));
+  const [view, setView] = useState<'exchange' | 'convert' | 'invest'>(() => load('view', 'exchange'));
   useEffect(() => save('view', view), [view]);
+  const [convertTarget, setConvertTarget] = useState<string>(() => load('convert-target', 'divine'));
+  useEffect(() => save('convert-target', convertTarget), [convertTarget]);
+  // What you hold, per league (a new league starts empty).
+  const holdingsKey = `convert-holdings:${snapshot?.league ?? ''}`;
+  const [holdings, setHoldingsState] = useState<Holding[]>([]);
+  useEffect(() => setHoldingsState(load<Holding[]>(holdingsKey, [])), [holdingsKey]);
+  const setHoldings = (h: Holding[]) => { setHoldingsState(h); save(holdingsKey, h); };
+  // Convert/Invest route through the base currencies only by default: thin items in the middle find fake profits.
+  const [convertVia, setConvertVia] = useState<ConvertVia>(() => load('convert-via', 'base'));
+  useEffect(() => save('convert-via', convertVia), [convertVia]);
+  const convertOpts = useMemo<RouteOptions>(
+    () => ({ ...opts, maxHops: convertVia === 'direct' ? 1 : opts.maxHops, via: convertVia === 'any' ? undefined : convertVia === 'base' ? CASH_OUT : [] }),
+    [opts, convertVia],
+  );
 
   useEffect(() => save('opts-v2', opts), [opts]);
   useEffect(() => save('selected', selected), [selected]);
@@ -127,11 +143,25 @@ export function App() {
 
       <nav className="tabs">
         <button className={view === 'exchange' ? 'active' : ''} onClick={() => setView('exchange')}>Exchange</button>
+        <button className={view === 'convert' ? 'active' : ''} onClick={() => setView('convert')} title="Turn what you hold into Divines, or anything else">Convert</button>
         <button className={view === 'invest' ? 'active' : ''} onClick={() => setView('invest')} title="Currencies rising in value against a base like Mirror">Invest</button>
       </nav>
 
       {view === 'invest' && snapshot && (
-        <InvestView snapshot={snapshot} byId={byId} Icon={Icon} onTrade={(it) => { pick(it); setView('exchange'); }} />
+        <InvestView
+          snapshot={snapshot} byId={byId} Icon={Icon} opts={convertOpts} holdings={holdings}
+          onTrade={(it) => { pick(it); setView('exchange'); }}
+          onBuy={(it) => { setConvertTarget(it.id); setView('convert'); }}
+        />
+      )}
+
+      {view === 'convert' && snapshot && (
+        <ConvertView
+          snapshot={snapshot} byId={byId} Icon={Icon} price={price} opts={convertOpts} RouteChain={RouteChain}
+          via={convertVia} setVia={setConvertVia}
+          holdings={holdings} setHoldings={setHoldings} target={convertTarget} setTarget={setConvertTarget}
+          onEditSettings={() => setView('exchange')}
+        />
       )}
 
       {view === 'exchange' && <>

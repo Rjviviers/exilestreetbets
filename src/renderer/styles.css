@@ -75,3 +75,23 @@ tr.detail td { background: #1a1714; }
 .badge.sig-volatile { background: #3a2f1c; color: var(--gold); }
 .badge.sig-falling { background: #3a2420; color: var(--down); }
 table.invest .badge { margin-left: 0; }
+.convert-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; margin-bottom: 16px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.panel h3, h3.section { margin: 0; font-family: Georgia, serif; font-weight: normal; color: var(--gold); font-size: 17px; }
+h3.section { margin: 22px 0 8px; }
+.panel .search { min-width: 0; }
+.panel .search input { font-size: 14px; padding: 8px 10px; }
+table.holdings td { padding: 4px 6px; }
+table.holdings input { width: 110px; text-align: right; }
+table.holdings tfoot td { color: var(--muted); border-bottom: none; }
+.add-row { display: flex; gap: 8px; }
+.add-row .search { flex: 1; }
+button.small { padding: 2px 8px; font-size: 14px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: normal; padding: 4px 10px 4px 6px; }
+.chip .icon { width: 22px; height: 22px; }
+.chip.active { border-color: var(--gold); color: var(--gold); background: #26211b; }
+.settings-line a, .best a { color: var(--gold); }
+.warn-line { margin-top: 8px; color: #f4e3b8; background: var(--warn); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+.detail-body .buttons { display: flex; gap: 8px; }
+@media (max-width: 900px) { .convert-grid { grid-template-columns: 1fr; } }

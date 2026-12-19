@@ -40,6 +40,14 @@ Data is cached for 30 minutes per league; **Refresh prices** forces a new fetch.
 | Min volume | 20 div | Ignore pairs that traded less than this in the last hour. |
 | Max price gap | 1.3× | Ignore pairs whose rate is more than this far from poe.ninja prices (fat-fingered trades). |
 
+### Convert tab
+
+The reverse of Exchange: list what you hold (say 50 Chaos and 600 Exalted), pick what you want to end up with
+(Divine, Exalted, Chaos or any item), and each holding gets its best route into it, with the total and how much
+value the conversion costs you. "Other things to convert into" compares the targets side by side. By default
+routes only trade through Divine, Exalted or Chaos, because hourly averages on thin items show fake gains.
+Trades that are a big share of a pair's hourly volume are flagged. Holdings are saved per league.
+
 ### Invest tab
 
 Lists items that have been **gaining value against a base currency** you pick (Mirror of Kalandra by default, or
@@ -64,4 +72,5 @@ Click a row for a bigger chart and a shortcut to the best exchange for that item
 - Rates are last hour's averages, not live order-book prices. Treat results, especially multi-step ones, as leads to
   check on the in-game exchange.
 - poe.ninja and poe2scout endpoints are unofficial and can change.
+- Invest rows show "You can buy" (how many your Convert-tab holdings buy) and a "Buy it with my currency" button.
 - The Invest tab only sees the last 7 days. A past rise is not a forecast.

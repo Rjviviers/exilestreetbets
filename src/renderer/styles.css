@@ -95,3 +95,16 @@ button.small { padding: 2px 8px; font-size: 14px; }
 .warn-line { margin-top: 8px; color: #f4e3b8; background: var(--warn); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
 .detail-body .buttons { display: flex; gap: 8px; }
 @media (max-width: 900px) { .convert-grid { grid-template-columns: 1fr; } }
+.h-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.card .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+.card .big { font-size: 24px; margin: 4px 0; }
+.big.up { color: var(--up); }
+.big.down { color: var(--down); }
+.card .spark { display: block; margin-top: 6px; max-width: 100%; }
+.holdings input.qty { width: 90px; text-align: right; padding: 4px 6px; }
+.bar { display: inline-block; width: 70px; height: 6px; background: #2a251f; border-radius: 3px; vertical-align: middle; overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--gold); }
+.paste { margin: -6px 0 16px; display: flex; flex-direction: column; gap: 8px; }
+.paste textarea { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; font-size: 14px; }
+tr.unpriced td { color: var(--muted); }

@@ -25,7 +25,9 @@ async function loadMarket(league: string, force: boolean): Promise<MarketSnapsho
   if (!force) {
     try {
       const cached = JSON.parse(await fs.readFile(file, 'utf8')) as MarketSnapshot;
-      if (Date.now() - cached.fetchedAt < CACHE_MINUTES * 60_000) return { ...cached, cached: true };
+      // caches from before price history was kept are refetched once
+      const hasHistory = cached.items?.some((i) => i.history?.length);
+      if (hasHistory && Date.now() - cached.fetchedAt < CACHE_MINUTES * 60_000) return { ...cached, cached: true };
     } catch { /* no cache yet */ }
   }
   const overviews: { category: string; data: NinjaOverview }[] = [];

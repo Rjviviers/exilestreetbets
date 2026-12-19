@@ -38,7 +38,14 @@ export function sampleSnapshot(): MarketSnapshot {
     reference: 'divine',
     fetchedAt: Date.now(),
     source: 'sample',
-    items: items.map(([id, name, category, value]) => ({ id, name, category, value })),
+    items: items.map(([id, name, category, value], n) => ({ id, name, category, value, volume: 500, history: madeUpHistory(value, n) })),
     pairs: pairs.map(([from, to, rate, volume]) => ({ from, to, rate, volume })),
   };
+}
+
+/** MADE-UP 8-day history ending at `value`: each item drifts at its own pace with a little wobble. */
+function madeUpHistory(value: number, n: number): number[] | undefined {
+  if (n === 0) return undefined; // the reference currency
+  const pace = [0, -0.06, 0.02, 0.05, 0.03, -0.02, 0.09, -0.04, 0.12, 0.01][n % 10];
+  return Array.from({ length: 8 }, (_, i) => i === 7 ? value : value * Math.exp(-pace * (7 - i)) * (1 + 0.03 * Math.sin(i * 1.7 + n)));
 }

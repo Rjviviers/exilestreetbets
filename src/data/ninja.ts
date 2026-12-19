@@ -25,6 +25,8 @@ export interface NinjaLine {
   volumePrimaryValue?: number;
   maxVolumeCurrency?: string;
   maxVolumeRate?: number;
+  /** Cumulative % change against the primary currency, one point per day, last point = today (= totalChange). */
+  sparkline?: { totalChange?: number; data?: (number | null)[] };
 }
 export interface NinjaOverview {
   core?: { items?: NinjaItem[]; rates?: Record<string, number>; primary?: string; secondary?: string };
@@ -43,6 +45,8 @@ export function parseNinja(league: string, overviews: { category: string; data: 
   const meta = new Map<string, NinjaItem & { category: string }>();
   const values = new Map<string, number>();
   const lines: NinjaLine[] = [];
+  const sparks = new Map<string, NinjaLine['sparkline']>();
+  const volumes = new Map<string, number>();
   let reference = 'divine';
   const coreRates: Record<string, number> = {};
 
@@ -61,6 +65,8 @@ export function parseNinja(league: string, overviews: { category: string; data: 
       const m = meta.get(l.id);
       if (m) m.category = category;
       if (l.primaryValue && l.primaryValue > 0) values.set(l.id, l.primaryValue);
+      if (l.sparkline) sparks.set(l.id, l.sparkline);
+      if (l.volumePrimaryValue && l.volumePrimaryValue > 0) volumes.set(l.id, l.volumePrimaryValue);
     }
   }
 
@@ -87,8 +93,29 @@ export function parseNinja(league: string, overviews: { category: string; data: 
   const items: MarketItem[] = [];
   for (const [id, v] of values) {
     const m = meta.get(id);
-    items.push({ id, name: m?.name ?? id, category: m?.category ?? 'Currency', icon: icon(m?.image), value: v });
+    // The reference currency's own sparkline is against the secondary currency, so it is flat 1 in its own terms.
+    const history = id === reference ? undefined : sparklineHistory(v, sparks.get(id));
+    items.push({ id, name: m?.name ?? id, category: m?.category ?? 'Currency', icon: icon(m?.image), value: v, history, volume: volumes.get(id) });
   }
 
   return { league, reference, fetchedAt, source: 'poe.ninja', items, pairs };
+}
+
+/**
+ * Turn a poe.ninja sparkline into daily values in the primary currency, oldest first.
+ * Each point is the % change since a baseline a week ago and the last point is today, so
+ * baseline = current / (1 + total/100) and point_i = baseline * (1 + data_i/100).
+ * Checked against the details endpoint's daily history for Omen of Light (Dec 2026): baseline 2.41 div
+ * vs 2.30 on the history, first point 3.22 vs 3.22. Days with no data (null) repeat the day before, so every item's days line up.
+ */
+export function sparklineHistory(current: number, spark: NinjaLine['sparkline']): number[] | undefined {
+  const data = spark?.data;
+  if (!data?.length || !(current > 0)) return undefined;
+  const total = typeof spark?.totalChange === 'number' ? spark.totalChange : data[data.length - 1];
+  if (typeof total !== 'number' || total <= -100) return undefined;
+  const baseline = current / (1 + total / 100);
+  const out = [baseline];
+  for (const d of data) out.push(typeof d === 'number' && d > -100 ? baseline * (1 + d / 100) : out[out.length - 1]);
+  out[out.length - 1] = current;
+  return out.length >= 2 ? out : undefined;
 }

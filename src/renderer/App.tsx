@@ -3,26 +3,11 @@ import type { MarketItem, MarketSnapshot, Route, RouteOptions } from '../engine/
 import { CASH_OUT, DEFAULT_OPTIONS, findRoutes } from '../engine/routes';
 import { searchItems } from '../engine/search';
 import { sampleSnapshot } from '../data/sample';
+import { fmtNum, fmtPct, loadPref, savePref } from './format';
+import { InvestView } from './Invest';
 
-const load = <T,>(key: string, fallback: T): T => {
-  try {
-    const v = localStorage.getItem(key);
-    return v === null ? fallback : (JSON.parse(v) as T);
-  } catch {
-    return fallback;
-  }
-};
-const save = (key: string, v: unknown) => localStorage.setItem(key, JSON.stringify(v));
-
-function fmtNum(n: number): string {
-  if (!Number.isFinite(n)) return '-';
-  const a = Math.abs(n);
-  if (a >= 1000) return n.toLocaleString(undefined, { maximumFractionDigits: 0 });
-  if (a >= 10) return n.toLocaleString(undefined, { maximumFractionDigits: 1 });
-  if (a >= 1) return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
-  return n.toLocaleString(undefined, { maximumSignificantDigits: 3 });
-}
-const fmtPct = (p: number) => `${p >= 0 ? '+' : ''}${(p * 100).toFixed(1)}%`;
+const load = loadPref;
+const save = savePref;
 
 export function App() {
   const [league, setLeague] = useState<string>(() => load('league', ''));
@@ -35,6 +20,8 @@ export function App() {
   const [amount, setAmount] = useState<number>(1);
   const [opts, setOpts] = useState<RouteOptions>(() => ({ ...DEFAULT_OPTIONS, ...load<Partial<RouteOptions>>('opts-v2', {}) }));
   const [showFocus, setShowFocus] = useState(false);
+  const [view, setView] = useState<'exchange' | 'invest'>(() => load('view', 'exchange'));
+  useEffect(() => save('view', view), [view]);
 
   useEffect(() => save('opts-v2', opts), [opts]);
   useEffect(() => save('selected', selected), [selected]);
@@ -138,6 +125,16 @@ export function App() {
         {snapshot && snapshot.source !== 'sample' && <> · updated {new Date(snapshot.fetchedAt).toLocaleTimeString()} · {snapshot.items.length} items, {snapshot.pairs.length} trade pairs</>}
       </div>
 
+      <nav className="tabs">
+        <button className={view === 'exchange' ? 'active' : ''} onClick={() => setView('exchange')}>Exchange</button>
+        <button className={view === 'invest' ? 'active' : ''} onClick={() => setView('invest')} title="Currencies rising in value against a base like Mirror">Invest</button>
+      </nav>
+
+      {view === 'invest' && snapshot && (
+        <InvestView snapshot={snapshot} byId={byId} Icon={Icon} onTrade={(it) => { pick(it); setView('exchange'); }} />
+      )}
+
+      {view === 'exchange' && <>
       <section className="controls">
         <div className="search">
           <input
@@ -238,6 +235,7 @@ export function App() {
           </p>
         </main>
       )}
+      </>}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import type { MarketItem, MarketSnapshot, Route, RouteOptions } from '../engine/
 import { CASH_OUT, DEFAULT_OPTIONS, findRoutes } from '../engine/routes';
 import { searchItems } from '../engine/search';
 import { sampleSnapshot } from '../data/sample';
+import { Holdings } from './Holdings';
 
 const load = <T,>(key: string, fallback: T): T => {
   try {
@@ -35,6 +36,9 @@ export function App() {
   const [amount, setAmount] = useState<number>(1);
   const [opts, setOpts] = useState<RouteOptions>(() => ({ ...DEFAULT_OPTIONS, ...load<Partial<RouteOptions>>('opts-v2', {}) }));
   const [showFocus, setShowFocus] = useState(false);
+  const [tab, setTab] = useState<'calc' | 'holdings'>(() => load('tab', 'calc'));
+
+  useEffect(() => save('tab', tab), [tab]);
 
   useEffect(() => save('opts-v2', opts), [opts]);
   useEffect(() => save('selected', selected), [selected]);
@@ -138,6 +142,14 @@ export function App() {
         {snapshot && snapshot.source !== 'sample' && <> · updated {new Date(snapshot.fetchedAt).toLocaleTimeString()} · {snapshot.items.length} items, {snapshot.pairs.length} trade pairs</>}
       </div>
 
+      <nav className="tabs">
+        <button className={tab === 'calc' ? 'active' : ''} onClick={() => setTab('calc')}>Exchange calculator</button>
+        <button className={tab === 'holdings' ? 'active' : ''} onClick={() => setTab('holdings')}>My currency</button>
+      </nav>
+
+      {tab === 'holdings' && <Holdings snapshot={snapshot} icon={(id) => <Icon id={id} />} />}
+
+      {tab === 'calc' && <>
       <section className="controls">
         <div className="search">
           <input
@@ -238,6 +250,7 @@ export function App() {
           </p>
         </main>
       )}
+      </>}
     </div>
   );
 }

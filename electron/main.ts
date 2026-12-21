@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, shell } from 'electron';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { NINJA_CATEGORIES, NINJA_LEAGUES, ninjaUrl, type NinjaOverview } from '../src/data/ninja';
@@ -84,6 +84,42 @@ function createWindow() {
   else win.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'));
 }
 
+// Ctrl+C capture: while on, poll the clipboard and pass new text to the window. The app only reads what the
+// user copied in game; it never sends keys or moves the mouse (that would break GGG's one-action rule).
+let clipTimer: NodeJS.Timeout | null = null;
+let lastClip = '';
+function watchClipboard(win: BrowserWindow, on: boolean) {
+  if (clipTimer) clearInterval(clipTimer);
+  clipTimer = null;
+  if (!on) return;
+  let busy = true;
+  // Don't import whatever was already on the clipboard. readText is async in this Electron version.
+  void Promise.resolve(clipboard.readText()).then((t) => { lastClip = t; busy = false; });
+  const timer = setInterval(async () => {
+    if (win.isDestroyed()) return watchClipboard(win, false);
+    if (busy || clipTimer !== timer) return;
+    busy = true;
+    try {
+      const text = await clipboard.readText();
+      if (text !== lastClip && clipTimer === timer) {
+        lastClip = text;
+        win.webContents.send('clipboard:text', text);
+      }
+    } finally {
+      busy = false;
+    }
+  }, 250);
+  clipTimer = timer;
+}
+
+ipcMain.handle('clipboard:watch', (e, on: boolean) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (win) watchClipboard(win, Boolean(on));
+});
+ipcMain.handle('window:pin', (e, on: boolean) => {
+  // 'screen-saver' level keeps the window above a borderless-windowed game on Windows.
+  BrowserWindow.fromWebContents(e.sender)?.setAlwaysOnTop(Boolean(on), 'screen-saver');
+});
 ipcMain.handle('market:load', (_e, league: string, force: boolean) => loadMarket(String(league), Boolean(force)));
 ipcMain.handle('leagues:list', () => listLeagues());
 

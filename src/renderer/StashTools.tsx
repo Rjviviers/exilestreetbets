@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import type { MarketItem } from '../engine/types';
 import { profileLabel, weekChange, type PriceProfile } from '../engine/stash';
+import { DEFAULT_CALIBRATION, TAB_INFO, TAB_KEYS, defaultGap1440, type OverlayCalibration, type TabKey } from '../engine/overlay';
 
 export interface Capture {
   id: string;
@@ -154,6 +155,74 @@ export function ProfileBar(props: {
             </div>
           ))}
           <div className="muted">Blank min or max means no limit. Price is for one item, not the whole stack.</div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Settings for the in-game overlay: on/off, which tab, auto-hide, and calibration to line tags up with the game. */
+export function OverlayPanel(props: {
+  on: boolean; setOn: (v: boolean) => void;
+  tabChoice: 'auto' | TabKey; setTabChoice: (t: 'auto' | TabKey) => void;
+  currentTab: TabKey | null; visible: boolean;
+  showNow: () => void; hideNow: () => void;
+  autoHide: boolean; setAutoHide: (v: boolean) => void;
+  calibrating: boolean; setCalibrating: (v: boolean) => void;
+  calib: OverlayCalibration; setCalib: (c: OverlayCalibration) => void;
+  available: boolean;
+}) {
+  const { on, calib, calibrating } = props;
+  const gapTab: TabKey = props.tabChoice === 'auto' ? props.currentTab ?? 'currency1' : props.tabChoice;
+  const gap = calib.gaps[gapTab] ?? defaultGap1440(gapTab);
+  const nudge = (patch: Partial<OverlayCalibration>) => props.setCalib({ ...calib, ...patch });
+  const step = (label: string, value: number, set: (v: number) => void, title: string) => (
+    <label className="inline" title={title}>
+      {label}
+      <button className="ghost small" onClick={() => set(value - 1)}>−</button>
+      <input className="qty" type="number" value={value} onChange={(e) => set(Number(e.target.value) || 0)} />
+      <button className="ghost small" onClick={() => set(value + 1)}>+</button>
+    </label>
+  );
+  return (
+    <section className={`capture ${on ? 'on' : ''}`}>
+      <div className="capture-bar">
+        <button onClick={() => props.setOn(!on)} disabled={!props.available} title={props.available ? '' : 'Only works in the desktop app'}>
+          {on ? 'Turn off in-game overlay' : 'Turn on in-game overlay'}
+        </button>
+        <label className="inline">Tab
+          <select value={props.tabChoice} onChange={(e) => props.setTabChoice(e.target.value as 'auto' | TabKey)}>
+            <option value="auto">Find it from what I copy</option>
+            {TAB_KEYS.map((t) => <option key={t} value={t}>{TAB_INFO[t].label}</option>)}
+          </select>
+        </label>
+        <label className="inline check" title="Hide the tags once the mouse leaves the stash, like Stash-Ninja. Ctrl+C on a stash item shows them again.">
+          <input type="checkbox" checked={props.autoHide} onChange={(e) => props.setAutoHide(e.target.checked)} /> Hide when the mouse leaves the stash
+        </label>
+        {on && (props.visible
+          ? <button className="ghost" onClick={props.hideNow}>Hide tags</button>
+          : <button className="ghost" onClick={props.showNow}>Show tags now</button>)}
+        <button className="ghost" onClick={() => props.setCalibrating(!calibrating)} disabled={!on}>{calibrating ? 'Done lining up' : 'Line up with the game'}</button>
+      </div>
+      <div className="muted" style={{ marginTop: 6 }}>
+        {on
+          ? props.currentTab
+            ? `${TAB_INFO[props.currentTab].label} tab ${props.visible ? 'shown' : 'hidden'}. Open a currency, omen, essence, rune or other fixed tab in game, hover any item and press Ctrl+C to show its prices.`
+            : 'Open a currency, omen, essence, rune or other fixed stash tab in game, hover any item and press Ctrl+C. Price tags appear on every slot.'
+          : 'Puts a price tag on every slot of the fixed stash tabs, like Stash-Ninja. Needs the game in Windowed Fullscreen on the screen it covers.'}
+      </div>
+      {on && calibrating && (
+        <div className="calib">
+          <div className="muted">Each dashed box should sit on one slot of the {TAB_INFO[gapTab].label} tab. Move the whole grid, then fix the spacing.</div>
+          <div className="capture-bar">
+            {step('Left/right', calib.dx, (v) => nudge({ dx: v }), 'Moves every tag sideways, in screen pixels')}
+            {step('Up/down', calib.dy, (v) => nudge({ dy: v }), 'Moves every tag up or down, in screen pixels')}
+            {step(`Spacing (${TAB_INFO[gapTab].label})`, gap, (v) => nudge({ gaps: { ...calib.gaps, [gapTab]: Math.max(0, v) } }), 'Gap between neighbouring slots for this tab, in pixels at 1440p')}
+            <label className="inline check" title="Tabs inside a stash folder sit a little lower">
+              <input type="checkbox" checked={calib.inFolder} onChange={(e) => nudge({ inFolder: e.target.checked })} /> Tab is in a stash folder
+            </label>
+            <button className="ghost small" onClick={() => props.setCalib(DEFAULT_CALIBRATION)}>Reset</button>
+          </div>
         </div>
       )}
     </section>

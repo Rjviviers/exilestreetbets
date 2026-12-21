@@ -10,4 +10,20 @@ contextBridge.exposeInMainWorld('exchange', {
     return () => { ipcRenderer.removeListener('clipboard:text', fn); };
   },
   pinWindow: (on: boolean) => ipcRenderer.invoke('window:pin', on),
+  // In-game overlay. The main window sends state and hears actions; the overlay window does the reverse.
+  showOverlay: (state: unknown) => ipcRenderer.invoke('overlay:show', state),
+  hideOverlay: () => ipcRenderer.invoke('overlay:hide'),
+  getOverlayState: () => ipcRenderer.invoke('overlay:get'),
+  overlayMouse: (interactive: boolean) => ipcRenderer.invoke('overlay:mouse', interactive),
+  overlayAction: (action: unknown) => ipcRenderer.invoke('overlay:action', action),
+  onOverlayState: (cb: (state: unknown) => void) => {
+    const fn = (_e: unknown, state: unknown) => cb(state);
+    ipcRenderer.on('overlay:state', fn);
+    return () => { ipcRenderer.removeListener('overlay:state', fn); };
+  },
+  onOverlayAction: (cb: (action: unknown) => void) => {
+    const fn = (_e: unknown, action: unknown) => cb(action);
+    ipcRenderer.on('overlay:action', fn);
+    return () => { ipcRenderer.removeListener('overlay:action', fn); };
+  },
 });

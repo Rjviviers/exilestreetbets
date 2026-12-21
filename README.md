@@ -80,6 +80,21 @@ or moves the mouse for you.
 or chaos, or on this week's % change. Press 1-5 (0 for all) or click a chip; matching rows are marked and the rest
 dimmed, with their combined value shown. Edit filters changes the ranges.
 
+### In-game overlay
+
+**Turn on in-game overlay** puts a price tag on every slot of PoE2's fixed stash tabs (currency, omens, essences,
+runes, soul cores, idols, abyss, breach, delirium, expedition, fragments), like Stash-Ninja. Run the game in
+Windowed Fullscreen, open one of those tabs, hover any item and press Ctrl+C: the app works out which tab is open
+from the copied item and shows the tags. Tags follow the price filter (the overlay has its own 1-5 buttons under the
+stash), items you hold get a green border, and hovering a tag shows its price, weekly change and your stack. The
+overlay hides when the mouse leaves the stash (turn that off if you like) and is click-through everywhere except
+its small panel.
+
+Slots come from a table measured for a 1440-pixel-high game and scale with your screen height. If tags sit off the
+slots, click **Line up with the game**: the overlay shows a dashed box per slot, and you nudge left/right, up/down
+and the spacing per tab, or tick "Tab is in a stash folder". Slot positions are from Exile-UI (MIT), see
+THIRD_PARTY_NOTICES.md.
+
 ## Caveats
 
 - Rates are last hour's averages, not live order-book prices. Treat results, especially multi-step ones, as leads to

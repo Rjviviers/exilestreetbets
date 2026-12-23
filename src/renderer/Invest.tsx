@@ -23,8 +23,21 @@ const sorters: Record<SortKey, (a: Trend, b: Trend) => number> = {
   recent: (a, b) => b.recent - a.recent,
 };
 
+export const loadInvestPrefs = (): InvestPrefs => ({ ...DEFAULT_PREFS, ...loadPref<Partial<InvestPrefs>>('invest-v1', {}) });
+
+/** The Invest tab's list: risers with the saved filters and sort order applied. */
+export function investTrends(snapshot: MarketSnapshot, prefs: InvestPrefs): Trend[] {
+  const all = findRisers(snapshot, prefs);
+  return (prefs.hidePeaked ? all.filter((t) => t.signal !== 'peaked') : all).sort(sorters[prefs.sort]);
+}
+
+export const dayLabels = (n: number) => Array.from({ length: n }, (_, i) => {
+  const back = n - 1 - i;
+  return back === 0 ? 'Today' : back === 1 ? 'Yesterday' : `${back} days ago`;
+});
+
 /** Small single-series line. Colour carries direction only; the numbers sit in their own columns. */
-function Sparkline({ series, w = 120, h = 30, big = false, labels }: { series: number[]; w?: number; h?: number; big?: boolean; labels?: string[] }) {
+export function Sparkline({ series, w = 120, h = 30, big = false, labels }: { series: number[]; w?: number; h?: number; big?: boolean; labels?: string[] }) {
   const min = Math.min(...series);
   const max = Math.max(...series);
   const pad = big ? 6 : 3;
@@ -59,7 +72,7 @@ export function InvestView({ snapshot, byId, Icon, onTrade, onBuy, opts, holding
   opts: RouteOptions;
   holdings: Holding[];
 }) {
-  const [prefs, setPrefs] = useState<InvestPrefs>(() => ({ ...DEFAULT_PREFS, ...loadPref<Partial<InvestPrefs>>('invest-v1', {}) }));
+  const [prefs, setPrefs] = useState<InvestPrefs>(loadInvestPrefs);
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => savePref('invest-v1', prefs), [prefs]);
   const set = (p: Partial<InvestPrefs>) => setPrefs({ ...prefs, ...p });
@@ -77,10 +90,7 @@ export function InvestView({ snapshot, byId, Icon, onTrade, onBuy, opts, holding
   const categories = useMemo(() => [...new Set(snapshot.items.map((i) => i.category))].sort(), [snapshot]);
   const historyDays = useMemo(() => Math.max(0, ...snapshot.items.map((i) => (i.history?.length ?? 1) - 1)), [snapshot]);
 
-  const trends = useMemo(() => {
-    const all = findRisers(snapshot, { ...prefs, base: baseId });
-    return (prefs.hidePeaked ? all.filter((t) => t.signal !== 'peaked') : all).sort(sorters[prefs.sort]);
-  }, [snapshot, prefs, baseId]);
+  const trends = useMemo(() => investTrends(snapshot, { ...prefs, base: baseId }), [snapshot, prefs, baseId]);
 
   // How many of each listed item everything in the Convert tab would buy (only when something is listed there).
   const hasHoldings = mergeHoldings(holdings).length > 0;
@@ -101,10 +111,6 @@ export function InvestView({ snapshot, byId, Icon, onTrade, onBuy, opts, holding
     return h.length >= 2 ? h[h.length - 1] / h[0] - 1 : null;
   }, [base, snapshot.reference, prefs.days]);
 
-  const dayLabels = (n: number) => Array.from({ length: n }, (_, i) => {
-    const back = n - 1 - i;
-    return back === 0 ? 'Today' : back === 1 ? 'Yesterday' : `${back} days ago`;
-  });
   const worth = (v: number) => (v >= 0.1 ? `${fmtNum(v)} ${short}` : `${fmtNum(v)} ${short} (${fmtNum(1 / v)} per ${short})`);
 
   if (historyDays < 1) {

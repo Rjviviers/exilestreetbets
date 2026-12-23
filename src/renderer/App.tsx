@@ -9,6 +9,8 @@ import { ConvertView, type ConvertVia } from './Convert';
 import type { Holding } from '../engine/convert';
 import type { Holding as TrackedHolding } from '../engine/portfolio';
 import { Holdings } from './Holdings';
+import { Dashboard, type ToolView } from './Dashboard';
+import { recordHoldingsValue } from './history';
 
 const load = loadPref;
 const save = savePref;
@@ -18,14 +20,15 @@ export function App() {
   const [leagues, setLeagues] = useState<string[]>([]);
   const [snapshot, setSnapshot] = useState<MarketSnapshot | null>(null);
   const [status, setStatus] = useState<string>('');
-  const [loading, setLoading] = useState(false);
+  // The first load starts by itself in the desktop app.
+  const [loading, setLoading] = useState(() => Boolean(window.exchange));
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(() => load('selected', null));
   const [amount, setAmount] = useState<number>(1);
   const [opts, setOpts] = useState<RouteOptions>(() => ({ ...DEFAULT_OPTIONS, ...load<Partial<RouteOptions>>('opts-v2', {}) }));
   const [showFocus, setShowFocus] = useState(false);
-  const [view, setView] = useState<'exchange' | 'convert' | 'invest' | 'holdings'>(() => load('view', 'exchange'));
-  useEffect(() => save('view', view), [view]);
+  // Always start on the dashboard: it is the home page.
+  const [view, setView] = useState<'home' | ToolView>('home');
   const [convertTarget, setConvertTarget] = useState<string>(() => load('convert-target', 'divine'));
   useEffect(() => save('convert-target', convertTarget), [convertTarget]);
   // What you hold, per league (a new league starts empty). One list shared by My currency, Convert and Invest:
@@ -45,6 +48,8 @@ export function App() {
     }
     setTracked(h);
   }, [holdingsKey, view]);
+  // Every price load adds to the value history, whichever tab is open.
+  useEffect(() => { recordHoldingsValue(snapshot); }, [snapshot]);
   const holdings = useMemo<Holding[]>(() => tracked.map((h) => ({ id: h.id, amount: h.quantity })), [tracked]);
   const setHoldings = (next: Holding[]) => {
     const prev = new Map(tracked.map((h) => [h.id, h]));
@@ -163,11 +168,20 @@ export function App() {
       </div>
 
       <nav className="tabs">
+        <button className={view === 'home' ? 'active' : ''} onClick={() => setView('home')} title="Overview and links to every tool">Dashboard</button>
         <button className={view === 'exchange' ? 'active' : ''} onClick={() => setView('exchange')}>Exchange</button>
         <button className={view === 'convert' ? 'active' : ''} onClick={() => setView('convert')} title="Turn what you hold into Divines, or anything else">Convert</button>
         <button className={view === 'invest' ? 'active' : ''} onClick={() => setView('invest')} title="Currencies rising in value against a base like Mirror">Invest</button>
         <button className={view === 'holdings' ? 'active' : ''} onClick={() => setView('holdings')} title="Track what you hold at live prices">My currency</button>
       </nav>
+
+      {view === 'home' && (
+        <Dashboard
+          snapshot={snapshot} loading={loading} byId={byId} Icon={Icon} price={price} holdings={tracked}
+          selected={source} best={best} convertTarget={convertTarget} convertOpts={convertOpts}
+          onOpen={setView} onPick={(it) => { pick(it); setView('exchange'); }}
+        />
+      )}
 
       {view === 'invest' && snapshot && (
         <InvestView

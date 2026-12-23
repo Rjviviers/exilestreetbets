@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { MarketItem, MarketSnapshot } from '../engine/types';
 import { searchItems } from '../engine/search';
 import {
-  addHolding, heldPrices, parseHoldingsText, priceChange, recordPoint, setHolding, valuePortfolio,
+  addHolding, parseHoldingsText, priceChange, setHolding, valuePortfolio,
   type Holding, type PortfolioPoint,
 } from '../engine/portfolio';
 import { DEFAULT_PROFILES, matchesProfile, parseItemCopy, type PriceProfile } from '../engine/stash';
@@ -10,6 +10,7 @@ import { CapturePanel, OverlayPanel, ProfileBar, type Capture } from './StashToo
 import { DEFAULT_CALIBRATION, TAB_INFO, findTab, layoutTab, type OverlayCalibration, type TabKey } from '../engine/overlay';
 import { profileLabel, weekChange } from '../engine/stash';
 import type { OverlayState, OverlayTag } from './overlayTypes';
+import { recordHoldingsValue } from './history';
 
 type Unit = 'divine' | 'exalted' | 'chaos';
 const UNIT_LABEL: Record<Unit, string> = { divine: 'div', exalted: 'ex', chaos: 'c' };
@@ -157,15 +158,9 @@ export function Holdings({ snapshot, icon }: { snapshot: MarketSnapshot | null; 
   const summary = useMemo(() => (snapshot ? valuePortfolio(snapshot, holdings) : null), [snapshot, holdings]);
 
   // Each real price load (and each edit) updates the value history, at most one point per hour.
-  // Reads holdings from storage, not state, so a league switch never mixes two leagues' stashes.
   useEffect(() => {
-    if (!snapshot || isSample || !league) return;
-    const stored = read<Holding[]>(hKey, []);
-    if (!stored.length) return;
-    const s = valuePortfolio(snapshot, stored);
-    const next = recordPoint(read<PortfolioPoint[]>(histKey, []), { t: snapshot.fetchedAt, value: s.total, prices: heldPrices(s) });
-    write(histKey, next);
-    setHistory(next);
+    const next = recordHoldingsValue(snapshot);
+    if (next) setHistory(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snapshot?.fetchedAt, league, holdings]);
 

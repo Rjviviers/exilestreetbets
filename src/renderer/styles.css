@@ -175,3 +175,13 @@ button.link { background: none; color: var(--gold); padding: 0; font-size: 13px;
 .d-value, .d-change { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 13px; }
 .d-value { color: var(--muted); min-width: 60px; }
 .d-change { min-width: 58px; }
+
+/* Loot filter tab */
+.lf-file select { min-width: 320px; max-width: 480px; }
+.lf-line { margin: 12px 0; align-items: center; }
+.lf-saved { background: #17271a; border: 1px solid #2f5a37; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
+.lf-limits .controls { margin-bottom: 0; }
+.lf-limit { display: flex; gap: 4px; }
+.lf-limits .lf-limit input[type='number'] { width: 76px; }
+.lf-table-controls { margin: 12px 0 8px; }
+.lf-drop { display: inline-block; border: 1px solid; padding: 2px 10px; font-size: 13px; }

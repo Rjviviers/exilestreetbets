@@ -9,6 +9,8 @@ import { ConvertView, type ConvertVia } from './Convert';
 import type { Holding } from '../engine/convert';
 import type { Holding as TrackedHolding } from '../engine/portfolio';
 import { Holdings } from './Holdings';
+import { LootFilter } from './LootFilter';
+import { autoUpdateFilter } from './lootfilterStore';
 import { Dashboard, type ToolView } from './Dashboard';
 import { recordHoldingsValue } from './history';
 
@@ -82,7 +84,8 @@ export function App() {
       setSnapshot(s);
       save('league', leagueName);
       const skipped = s.errors?.length ? ` (${s.errors.length} categories unavailable)` : '';
-      setStatus(`${s.cached ? 'Cached' : 'Fresh'} prices for ${s.league}${skipped}`);
+      const filter = s.cached ? '' : await autoUpdateFilter(s);
+      setStatus(`${s.cached ? 'Cached' : 'Fresh'} prices for ${s.league}${skipped}${filter && `. ${filter}`}`);
     } catch (e) {
       setStatus(`Could not load prices: ${(e as Error).message}`);
     } finally {
@@ -173,6 +176,7 @@ export function App() {
         <button className={view === 'convert' ? 'active' : ''} onClick={() => setView('convert')} title="Turn what you hold into Divines, or anything else">Convert</button>
         <button className={view === 'invest' ? 'active' : ''} onClick={() => setView('invest')} title="Currencies rising in value against a base like Mirror">Invest</button>
         <button className={view === 'holdings' ? 'active' : ''} onClick={() => setView('holdings')} title="Track what you hold at live prices">My currency</button>
+        <button className={view === 'lootfilter' ? 'active' : ''} onClick={() => setView('lootfilter')} title="Match your loot filter's tiers to current prices">Loot filter</button>
       </nav>
 
       {view === 'home' && (
@@ -201,6 +205,8 @@ export function App() {
       )}
 
       {view === 'holdings' && <Holdings snapshot={snapshot} icon={(id) => <Icon id={id} />} />}
+
+      {view === 'lootfilter' && <LootFilter snapshot={snapshot} byId={byId} Icon={Icon} price={price} />}
 
       {view === 'exchange' && <>
       <section className="controls">

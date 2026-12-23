@@ -101,6 +101,27 @@ slots, click **Line up with the game**: the overlay shows a dashed box per slot,
 and the spacing per tab, or tick "Tab is in a stash folder". Slot positions are from Exile-UI (MIT), see
 THIRD_PARTY_NOTICES.md.
 
+## Loot filter
+
+Moves items between the price tiers of the loot filter you already use, so drops look as valuable as they are today.
+Works with [NeverSink's filters](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) and FilterBlade exports of
+them, because those label every block with its tier (`$type->currency->omen $tier->b`).
+
+1. Pick your filter on the **Loot filter** tab. Filters in `Documents/My Games/Path of Exile 2` are listed; Browse finds others.
+2. Check the preview. Change the tier prices, or press **Keep as is** on an item prices should never move.
+3. Press **Update my filter**. In game, pick the new file once under Options, Game, Item Filter. After later updates,
+   press the reload button next to it.
+
+**Update after every price refresh** does step 3's saving for you whenever fresh prices arrive.
+
+- Your original filter is only read. The result is a separate file, `<name> (live prices).filter`, rebuilt from the
+  original each time, so edit the original (or export it again from FilterBlade) to change anything else.
+- Only the item lists of the price tiers change: currency, omens, essences, emotions, catalysts, runes, idols, soul
+  cores, lineage gems, fragments and forgemarks. Uniques, gear, waystones and uncut gems are not touched.
+- An item stays put when it has no price, traded under 1 div in the last day, or is within 15% of its tier's edge.
+- By default nothing you see now gets hidden. Only names already in the filter are used, since the game rejects a
+  filter with a name it doesn't know.
+
 ## Caveats
 
 - Rates are last hour's averages, not live order-book prices. Treat results, especially multi-step ones, as leads to

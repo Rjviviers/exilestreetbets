@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { checkLimits, DEFAULT_FILTER_OPTIONS, isPricedFilter, retierFilter, withHeader, type FilterOptions } from './lootfilter';
+import type { MarketSnapshot } from './types';
+
+const FILTER = `# my notes
+Show # $type->currency->omen $tier->s !apex_stier
+	Class == "Omen"
+	BaseType == "Omen of Light" "Omen of Whittling"
+	SetTextColor 255 0 0 255
+	PlayAlertSound 6 300
+
+Show # %H8 $type->currency->omen $tier->a !currency_a
+	Class == "Omen"
+	BaseType == "Omen of Corruption"
+	SetFontSize 45
+
+#Show # %H7 $type->currency->omen $tier->b !currency_b
+#	Class == "Omen"
+#	SetFontSize 42
+
+Show # %H6 $type->currency->omen $tier->c !currency_c
+	Class == "Omen"
+	BaseType == "Omen of Bartering" "Omen of Gambling"
+	SetFontSize 41
+
+Hide # %H5 $type->currency->omen $tier->d !currency_d
+	Class == "Omen"
+	BaseType == "Omen of the Liege"
+
+Hide # $type->currency->omen $tier->exhide !utility_minimize
+	Class == "Omen"
+	BaseType == "Omen of Bartering" "Omen of Refreshment"
+
+Show # $type->currency->omen $tier->restex !utility_unknownitem
+	Class == "Omen"
+	BaseType "Omen "
+`;
+// 1 div = 300 ex. In tier: Light S, Whittling S, Corruption A, Bartering C, Gambling C, Liege D.
+const FAIR: Record<string, number> = {
+  'Omen of Light': 11, 'Omen of Whittling': 3, 'Omen of Corruption': 0.4, 'Omen of Bartering': 0.015, 'Omen of Gambling': 0.015,
+  'Omen of the Liege': 0.004, 'Omen of Refreshment': 0.004,
+};
+const snap = (over: Record<string, number> = {}, volume = 100): MarketSnapshot => ({
+  league: 'T', reference: 'divine', fetchedAt: 0, source: 'test', pairs: [],
+  items: [
+    { id: 'divine', name: 'Divine Orb', category: 'Currency', value: 1 },
+    { id: 'exalted', name: 'Exalted Orb', category: 'Currency', value: 1 / 300 },
+    ...Object.entries({ ...FAIR, ...over }).map(([name, value]) => ({ id: name, name, category: 'Ritual', value, volume })),
+  ],
+});
+const run = (over: Record<string, number>, o: Partial<FilterOptions> = {}, text = FILTER) =>
+  retierFilter(text, snap(over), { ...DEFAULT_FILTER_OPTIONS, ...o });
+const moves = (r: ReturnType<typeof run>) => r.changes.map((c) => `${c.name}: ${c.from}>${c.to}`);
+
+describe('retierFilter', () => {
+  it('returns the file unchanged when prices match its tiers', () => {
+    const r = run({});
+    expect(r.text).toBe(FILTER);
+    expect(r).toMatchObject({ changes: [], groups: 1, tiered: 7 });
+  });
+  it('moves an item between lists and touches only those two lines', () => {
+    const r = run({ 'Omen of Whittling': 0.3 });
+    expect(moves(r)).toEqual(['Omen of Whittling: s>a']);
+    const before = FILTER.split('\n'), after = r.text.split('\n');
+    expect(after.length).toBe(before.length);
+    expect(after.filter((l, i) => l !== before[i])).toEqual(['\tBaseType == "Omen of Light"', '\tBaseType == "Omen of Corruption" "Omen of Whittling"']);
+  });
+  it('switches on an empty tier the filter ships commented out', () => {
+    const r = run({ 'Omen of Bartering': 0.05 });
+    expect(moves(r)).toEqual(['Omen of Bartering: c>b']);
+    expect(r.text).toContain('\nShow # %H7 $type->currency->omen $tier->b !currency_b\n\tClass == "Omen"\n\tBaseType == "Omen of Bartering"\n\tSetFontSize 42\n');
+  });
+  it('comments a tier out when its last item leaves', () => {
+    const r = run({ 'Omen of Corruption': 5 });
+    expect(r.text).toContain('\n#Show # %H8 $type->currency->omen $tier->a !currency_a\n#\tClass == "Omen"\n#\tSetFontSize 45\n');
+    expect(r.text).not.toMatch(/BaseType ==\s*$/m);
+  });
+  it('does not hide a shown item unless allowed', () => {
+    expect(moves(run({ 'Omen of Gambling': 0.002 }))).toEqual([]);
+    const r = run({ 'Omen of Gambling': 0.002 }, { keepVisible: false });
+    expect(r.changes[0]).toMatchObject({ from: 'c', to: 'd', wasShown: true, nowShown: false });
+    // and a falling S item stops at the lowest tier that is still shown
+    expect(moves(run({ 'Omen of Whittling': 0.002 }))).toEqual(['Omen of Whittling: s>c']);
+  });
+  it('pulls a valuable item out of the hide list, but not a cheap one', () => {
+    expect(moves(run({ 'Omen of Refreshment': 0.02 }))).toEqual([]);
+    expect(run({ 'Omen of Refreshment': 2 }).changes[0]).toMatchObject({ from: 'exhide', to: 's', wasShown: false, nowShown: true });
+  });
+  it('waits until the price is clearly past the edge', () => {
+    expect(moves(run({ 'Omen of Whittling': 0.9, 'Omen of Corruption': 1.1 }))).toEqual([]);
+  });
+  it('leaves locked, thinly traded and unpriced items alone', () => {
+    expect(moves(run({ 'Omen of Whittling': 0.3 }, { locked: ['Omen of Whittling'] }))).toEqual([]);
+    const thin = retierFilter(FILTER, snap({ 'Omen of Whittling': 0.3 }, 0.1), DEFAULT_FILTER_OPTIONS);
+    expect(thin).toMatchObject({ changes: [], thin: 7, text: FILTER });
+    expect(retierFilter(FILTER, { ...snap(), items: snap().items.slice(0, 2) }, DEFAULT_FILTER_OPTIONS)).toMatchObject({ changes: [], unpriced: 7 });
+  });
+  it('keeps Windows line endings and a byte order mark', () => {
+    const r = run({ 'Omen of Bartering': 0.05, 'Omen of Whittling': 0.3 }, {}, '\uFEFF' + FILTER.replace(/\n/g, '\r\n'));
+    expect(r.changes).toHaveLength(2);
+    expect(r.text.replace(/\r\n/g, '')).not.toContain('\n');
+    const out = withHeader(r.text, { source: 'a.filter', league: 'T', pricedAt: 0, changes: 2 });
+    expect(out.startsWith('\uFEFF#')).toBe(true);
+    expect(out.replace(/\r\n/g, '')).not.toContain('\n');
+    expect(isPricedFilter(out)).toBe(true);
+    expect(isPricedFilter(r.text)).toBe(false);
+  });
+  it('ignores blocks with extra conditions and tiers switched off on purpose', () => {
+    const stack = FILTER.replace('\tBaseType == "Omen of Corruption"', '\tStackSize >= 5\n\tBaseType == "Omen of Corruption"');
+    expect(moves(run({ 'Omen of Whittling': 0.3 }, {}, stack))).toEqual([]);
+    const off = FILTER.replace('#	Class == "Omen"', '#	Class == "Omen"\n#	BaseType == "Omen of Chance"');
+    expect(moves(run({ 'Omen of Bartering': 0.05 }, {}, off))).toEqual([]);
+  });
+  it('flags items that an earlier rule catches first', () => {
+    const own = `Show\n\tBaseType "Whittling"\n\tSetFontSize 45\n\n${FILTER}`;
+    expect(run({ 'Omen of Whittling': 0.3 }, {}, own).changes[0].overriddenAt).toBe(1);
+    const other = `Show\n\tBaseType "Whittling"\n\tStackSize >= 5\n\n${FILTER}`;
+    expect(run({ 'Omen of Whittling': 0.3 }, {}, other).changes[0].overriddenAt).toBeUndefined();
+  });
+  it('does nothing to a filter without tier labels', () => {
+    const plain = 'Show\n\tBaseType == "Omen of Whittling"\n';
+    expect(run({}, {}, plain)).toMatchObject({ text: plain, groups: 0 });
+  });
+  it('rejects tier prices that are out of order', () => {
+    const limits = { ...DEFAULT_FILTER_OPTIONS.limits, a: { min: 2, unit: 'divine' as const } };
+    expect(checkLimits(snap(), { ...DEFAULT_FILTER_OPTIONS, limits })).toMatch(/Tier A/);
+    expect(() => run({}, { limits })).toThrow(/Tier A/);
+  });
+});

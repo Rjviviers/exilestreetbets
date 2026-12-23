@@ -8,7 +8,7 @@ import { isPricedFilter } from '../src/engine/lootfilter';
  * "<name> (live prices).filter", and that file is only overwritten if this app wrote it.
  */
 
-export interface FilterFile { path: string; name: string; modified: number; online: boolean }
+export interface FilterFile { path: string; name: string; modified: number; online: boolean; strictness?: string }
 
 const SUFFIX = ' (live prices)';
 const MAX_BYTES = 10_000_000;
@@ -40,8 +40,9 @@ const displayName = (file: string, text: string) =>
 async function describe(file: string): Promise<FilterFile | null> {
   try {
     const text = await readFilter(file);
-    if (isPricedFilter(text)) return null; // our own output is never a source
-    return { path: file, name: displayName(file, text), modified: (await fs.stat(file)).mtimeMs, online: isOnline(file) };
+    if (!text.trim() || isPricedFilter(text)) return null; // our own output is never a source
+    const strictness = /^#\s*TYPE:\s*(.+?)\s*$/im.exec(text.slice(0, 4000))?.[1];
+    return { path: file, name: displayName(file, text), modified: (await fs.stat(file)).mtimeMs, online: isOnline(file), strictness };
   } catch {
     return null;
   }
@@ -56,13 +57,18 @@ async function listFilters(): Promise<{ folder: string; found: boolean; files: F
     else if (e.isDirectory()) for (const f of await fs.readdir(p).catch(() => [])) online.push(path.join(p, f));
   }
   const files = (await Promise.all([...local, ...online].map(describe))).filter((f): f is FilterFile => f !== null);
+  // Followed filters can share a name. Their id keeps both the list and the saved files apart.
+  const uses = new Map<string, number>();
+  for (const f of files) uses.set(f.name.toLowerCase(), (uses.get(f.name.toLowerCase()) ?? 0) + 1);
+  for (const f of files) if (f.online && uses.get(f.name.toLowerCase())! > 1) f.name = `${f.name} [${path.basename(f.path)}]`;
   return { folder: gameDir(), found: await exists(gameDir()), files: files.sort((a, b) => b.modified - a.modified) };
 }
 
 async function saveFilter(source: string, text: string): Promise<{ path: string; name: string }> {
   if (!isPricedFilter(text)) throw new Error('Refusing to write a filter without the app header.');
   const original = await readFilter(source);
-  const base = displayName(source, original).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim();
+  const listed = (await listFilters()).files.find((f) => f.path === source)?.name;
+  const base = (listed ?? displayName(source, original)).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim();
   // The game only lists filters in its own folder.
   const dir = (await exists(gameDir())) ? gameDir() : path.dirname(source);
   const target = path.join(dir, `${base}${SUFFIX}.filter`);

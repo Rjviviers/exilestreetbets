@@ -2,7 +2,7 @@ import type { MarketSnapshot } from '../engine/types';
 import type { OverlayAction, OverlayState } from './overlayTypes';
 
 /** A loot filter found on this computer. */
-export interface FilterFile { path: string; name: string; modified: number; online: boolean }
+export interface FilterFile { path: string; name: string; modified: number; online: boolean; strictness?: string }
 
 declare global {
   interface Window {

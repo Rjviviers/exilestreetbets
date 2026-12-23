@@ -115,7 +115,7 @@ export function LootFilter({ snapshot, byId, Icon, price }: {
           <select value={source?.path ?? ''} onChange={(e) => { const f = files.find((x) => x.path === e.target.value); if (f) setSource({ path: f.path, name: f.name }); }}>
             {!source && <option value="">Choose a filter</option>}
             {source && !files.some((f) => f.path === source.path) && <option value={source.path}>{source.name}</option>}
-            {files.map((f) => <option key={f.path} value={f.path}>{f.name}{f.online ? ' (followed online)' : ''}</option>)}
+            {files.map((f) => <option key={f.path} value={f.path}>{f.name}{f.strictness ? `, ${f.strictness.replace(/^\d+-/, '').toLowerCase()}` : ''}{f.online ? ' (followed online)' : ''}</option>)}
           </select>
         </label>
         <button className="ghost" onClick={choose}>Browse...</button>

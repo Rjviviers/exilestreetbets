@@ -187,6 +187,27 @@ button.link { background: none; color: var(--gold); padding: 0; font-size: 13px;
 .lf-drop { display: inline-block; border: 1px solid; padding: 2px 10px; font-size: 13px; }
 .lf-sounds { margin-top: 14px; }
 .lf-sounds table { width: auto; }
-.lf-sounds td select { width: 340px; }
 .lf-sounds input[type='range'] { width: 140px; padding: 0; vertical-align: middle; accent-color: var(--gold); }
 .lf-vol { display: inline-block; width: 44px; text-align: right; color: var(--muted); font-size: 13px; }
+.lf-sound-name { min-width: 260px; max-width: 420px; overflow-wrap: anywhere; }
+.sp { color-scheme: dark; width: min(1000px, 92vw); height: 84vh; padding: 0; background: var(--bg); color: var(--text); border: 1px solid var(--gold); border-radius: 10px; }
+.sp::backdrop { background: rgba(0, 0, 0, .65); }
+.sp-body { height: 100%; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.sp-head { display: flex; align-items: center; gap: 10px; }
+.sp-head h3 { margin: 0; font-family: Georgia, serif; font-weight: normal; color: var(--gold); font-size: 20px; white-space: nowrap; }
+.sp-head input { flex: 1; min-width: 120px; }
+.sp-list { flex: 1; overflow-y: auto; padding-right: 6px; }
+.sp-list h4 { margin: 12px 0 8px; color: var(--muted); font-weight: 400; font-size: 13px; }
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.sp-card { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.sp-card.playing { border-color: var(--up); }
+.sp-card.chosen { border-color: var(--gold); }
+.sp-play { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 54px; background: transparent; color: var(--text); border-radius: 0; font-weight: 400; text-align: left; }
+.sp-play:hover { background: #26211b; }
+.sp-mark { color: var(--gold); width: 14px; flex: none; }
+.sp-card.playing .sp-mark { color: var(--up); }
+.sp-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.sp-use { background: transparent; color: var(--gold); border-top: 1px solid var(--line); border-radius: 0; font-size: 13px; padding: 6px 10px; }
+.sp-use:hover:not(:disabled) { background: var(--gold); color: #1a1408; }
+.sp-card.chosen .sp-use { opacity: 1; color: var(--muted); }
+.sp button:focus-visible, .lf-sounds button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }

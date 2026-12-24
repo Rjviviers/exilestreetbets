@@ -114,7 +114,8 @@ them, because those label every block with its tier (`$type->currency->omen $tie
 
 **Update after every price refresh** does step 3's saving for you whenever fresh prices arrive.
 
-**Tier sounds** gives each tier (S to E) its own mp3, wav or ogg from the filter folder or a subfolder, with a volume
+**Tier sounds** gives each tier (S to E) its own mp3, wav or ogg from the filter folder or a subfolder. Choose sound opens
+a window where clicking a sound plays it and the button under it uses it for that tier. Each tier has a volume
 and a play button. The sound goes on every price list's block for that tier, using `CustomAlertSound`. If a file is gone
 at the next update, that tier goes back to the filter's own sound and the app says so.
 

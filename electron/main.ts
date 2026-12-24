@@ -5,6 +5,7 @@ import { NINJA_CATEGORIES, NINJA_LEAGUES, ninjaUrl, type NinjaOverview } from '.
 import { scoutPairsUrl, type ScoutPair } from '../src/data/scout';
 import { buildSnapshot } from '../src/data/market';
 import type { MarketSnapshot } from '../src/engine/types';
+import { registerLootFilter } from './lootfilter';
 
 // poe.ninja and poe2scout ask for an identifiable User-Agent. Add a contact before publishing builds.
 const USER_AGENT = 'ExileStreetBets/0.1 (PoE2 exchange calculator; github.com/Rjviviers/exilestreetbets)';
@@ -214,6 +215,7 @@ ipcMain.handle('window:pin', (e, on: boolean) => {
 });
 ipcMain.handle('market:load', (_e, league: string, force: boolean) => loadMarket(String(league), Boolean(force)));
 ipcMain.handle('leagues:list', () => listLeagues());
+registerLootFilter(() => mainWin);
 
 app.whenReady().then(() => {
   createWindow();

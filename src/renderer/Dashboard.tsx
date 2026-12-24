@@ -7,10 +7,11 @@ import { searchItems } from '../engine/search';
 import { weekChange } from '../engine/stash';
 import type { Trend } from '../engine/trends';
 import { fmtNum, fmtPct, loadPref } from './format';
+import { loadLast } from './lootfilterStore';
 import { Sparkline, dayLabels, investTrends, loadInvestPrefs } from './Invest';
 
 /** Tabs the dashboard can open. */
-export type ToolView = 'exchange' | 'convert' | 'invest' | 'holdings';
+export type ToolView = 'exchange' | 'convert' | 'invest' | 'holdings' | 'lootfilter';
 
 const LIST_LENGTH = 5;
 const RISING_ORDER = { steady: 'steadiest climb first', change: 'biggest rise first', recent: 'rising right now first' };
@@ -66,6 +67,7 @@ export function Dashboard({ snapshot, loading, byId, Icon, price, holdings, sele
     [snapshot, holdings, convertTarget, convertOpts],
   );
   const name = (id: string) => byId.get(id)?.name ?? id;
+  const filterUpdate = loadLast();
 
   // To link a new tool here, add its tab to ToolView and a line to this list.
   const tools: { view: ToolView; title: string; what: string; now?: ReactNode }[] = [
@@ -84,6 +86,10 @@ export function Dashboard({ snapshot, loading, byId, Icon, price, holdings, sele
     {
       view: 'holdings', title: 'My currency', what: 'Track your stash and use the in-game overlay.',
       now: holdings.length > 0 && <>{holdings.length} item{holdings.length === 1 ? '' : 's'} tracked</>,
+    },
+    {
+      view: 'lootfilter', title: 'Loot filter', what: "Match your filter's tiers to current prices.",
+      now: filterUpdate && <>Updated {new Date(filterUpdate.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}, {filterUpdate.changes} items moved</>,
     },
   ];
 

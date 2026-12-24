@@ -3,6 +3,13 @@ import { contextBridge, ipcRenderer } from 'electron';
 contextBridge.exposeInMainWorld('exchange', {
   loadMarket: (league: string, force = false) => ipcRenderer.invoke('market:load', league, force),
   listLeagues: () => ipcRenderer.invoke('leagues:list'),
+  listFilters: () => ipcRenderer.invoke('filter:list'),
+  pickFilter: () => ipcRenderer.invoke('filter:pick'),
+  readFilter: (path: string) => ipcRenderer.invoke('filter:read', path),
+  saveFilter: (source: string, text: string) => ipcRenderer.invoke('filter:save', source, text),
+  listSounds: () => ipcRenderer.invoke('sound:list'),
+  readSound: (file: string) => ipcRenderer.invoke('sound:read', file),
+  openSoundFolder: () => ipcRenderer.invoke('sound:folder'),
   watchClipboard: (on: boolean) => ipcRenderer.invoke('clipboard:watch', on),
   onClipboard: (cb: (text: string) => void) => {
     const fn = (_e: unknown, text: string) => cb(String(text));

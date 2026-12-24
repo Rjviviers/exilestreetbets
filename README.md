@@ -40,6 +40,12 @@ Data is cached for 30 minutes per league; **Refresh prices** forces a new fetch.
 | Min volume | 20 div | Ignore pairs that traded less than this in the last hour. |
 | Max price gap | 1.3× | Ignore pairs whose rate is more than this far from poe.ninja prices (fat-fingered trades). |
 
+### Dashboard
+
+The app opens here. It has a search box, a card for each tool, what your currency is worth, this week's Divine and
+Mirror rates, the top rising and falling items, and your biggest stacks. Rising and Falling use the base, window and
+volume filter you set on the Invest tab. Click any item to see its best exchange.
+
 ### Convert tab
 
 The reverse of Exchange: list what you hold (say 50 Chaos and 600 Exalted), pick what you want to end up with

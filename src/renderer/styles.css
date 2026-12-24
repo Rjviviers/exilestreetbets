@@ -108,3 +108,47 @@ button.small { padding: 2px 8px; font-size: 14px; }
 .paste { margin: -6px 0 16px; display: flex; flex-direction: column; gap: 8px; }
 .paste textarea { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; font-size: 14px; }
 tr.unpriced td { color: var(--muted); }
+
+/* Ctrl+C capture and Stash-Ninja style price filters (My currency tab) */
+.capture { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: -6px 0 16px; }
+.capture.on { border-color: var(--gold); }
+.capture-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+label.inline { flex-direction: row; align-items: center; gap: 6px; }
+label.check input { width: auto; }
+.price-card { margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: #221d18; border: 1px solid var(--line); }
+.pc-name { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.pc-values { display: flex; gap: 32px; margin-top: 8px; flex-wrap: wrap; }
+.pc-values .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+.pc-values .big { font-size: 22px; }
+.pc-foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.capture-log { margin-top: 8px; }
+.profiles { margin: 0 0 12px; }
+.profile-buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.profile-buttons .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin-right: 4px; }
+button.chip { background: transparent; color: var(--text); border: 1px solid var(--line); font-weight: 400; padding: 5px 10px; }
+button.chip.on { background: var(--gold); color: #1a1408; border-color: var(--gold); font-weight: 600; }
+.k { display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 3px; background: #2e2923; color: var(--muted); font-size: 11px; text-align: center; }
+button.chip.on .k { background: #1a1408; color: var(--gold); }
+.profile-edit { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.pe-row { display: flex; gap: 8px; align-items: center; }
+.pe-row input { width: 110px; }
+tr.hit td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
+tr.dim { opacity: .35; }
+
+/* In-game overlay window (#overlay): transparent, only tags and a small panel are drawn */
+html.overlay-mode, html.overlay-mode body { background: transparent !important; overflow: hidden; }
+.ov { position: fixed; inset: 0; pointer-events: none; font-family: 'Segoe UI', system-ui, sans-serif; }
+.ov-slot { position: absolute; box-sizing: border-box; border: 2px solid rgba(200, 164, 90, .9); border-radius: 3px; pointer-events: auto; }
+.ov-slot.held { border-color: rgba(111, 207, 127, .95); }
+.ov-slot.cal { border: 2px dashed #ffd36b; background: rgba(0, 0, 0, .2); pointer-events: none; }
+.ov-num { position: absolute; top: 1px; left: 3px; color: #fff; font-size: .8em; text-shadow: 0 0 3px #000; }
+.ov-tag { position: absolute; left: 0; right: 0; bottom: 0; text-align: right; padding: 0 3px; background: rgba(0, 0, 0, .75); color: #f4e3b8; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.ov-card { position: absolute; transform: translate(-50%, -100%); background: rgba(20, 17, 14, .95); border: 1px solid #c8a45a; border-radius: 6px; padding: 6px 10px; color: #e8dfd0; white-space: nowrap; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
+.ov-panel { position: absolute; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: rgba(20, 17, 14, .92); border: 1px solid #2e2923; border-radius: 6px; color: #e8dfd0; pointer-events: auto; box-sizing: border-box; }
+.ov-panel button { background: transparent; color: #e8dfd0; border: 1px solid #2e2923; border-radius: 4px; padding: 2px 9px; font-weight: 400; font-size: 1em; }
+.ov-panel button.on { background: #c8a45a; color: #1a1408; border-color: #c8a45a; font-weight: 600; }
+.ov-title { color: #c8a45a; font-weight: 600; margin-right: 4px; }
+.ov-filter { color: #9a8f80; flex: 1; }
+.ov-close { margin-left: auto; }
+.ov .up { color: #6fcf7f; } .ov .down { color: #e06c5c; }
+.calib { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }

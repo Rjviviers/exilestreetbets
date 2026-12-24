@@ -114,6 +114,10 @@ them, because those label every block with its tier (`$type->currency->omen $tie
 
 **Update after every price refresh** does step 3's saving for you whenever fresh prices arrive.
 
+**Tier sounds** gives each tier (S to E) its own mp3, wav or ogg from the filter folder or a subfolder, with a volume
+and a play button. The sound goes on every price list's block for that tier, using `CustomAlertSound`. If a file is gone
+at the next update, that tier goes back to the filter's own sound and the app says so.
+
 - Your original filter is only read. The result is a separate file, `<name> (live prices).filter`, rebuilt from the
   original each time, so edit the original (or export it again from FilterBlade) to change anything else.
 - Only the item lists of the price tiers change: currency, omens, essences, emotions, catalysts, runes, idols, soul

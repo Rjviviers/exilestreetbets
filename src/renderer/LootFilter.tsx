@@ -3,6 +3,7 @@ import type { MarketItem, MarketSnapshot } from '../engine/types';
 import { checkLimits, DEFAULT_FILTER_OPTIONS, retierFilter, type FilterOptions, type FilterResult, type PriceUnit, type TierStyle } from '../engine/lootfilter';
 import { savePref } from './format';
 import { errorText, loadAuto, loadFilterOptions, loadLast, loadSource, updateFilter, type FilterSource } from './lootfilterStore';
+import { TierSoundsPanel } from './TierSounds';
 import type { FilterFile } from './global';
 
 const LIMIT_TIERS = ['s', 'a', 'b', 'c', 'd'] as const;
@@ -130,6 +131,7 @@ export function LootFilter({ snapshot, byId, Icon, price }: {
       {last && (
         <div className="lf-saved">
           Saved <strong>{last.name}</strong> on {new Date(last.at).toLocaleString()}, {last.changes} items moved, {last.league} prices.
+          {last.lostSounds && last.lostSounds.length > 0 && <div>The sound file for tier {last.lostSounds.join(', ')} is missing, so the filter's own sound was used.</div>}
           <div className="muted">In game: Options, Game, Item Filter. Pick this file once. After later updates, press the reload button next to it.</div>
         </div>
       )}
@@ -167,6 +169,8 @@ export function LootFilter({ snapshot, byId, Icon, price }: {
         {limitError && <div className="warn-line">{limitError}</div>}
       </section>
 
+      <TierSoundsPanel text={text} />
+
       {opts.locked.length > 0 && (
         <div className="chips lf-line"><span className="muted">Kept in their original tier:</span>
           {opts.locked.map((n) => <button key={n} className="chip" title="Let prices move it again" onClick={() => unlock(n)}>{n} ×</button>)}
@@ -179,7 +183,7 @@ export function LootFilter({ snapshot, byId, Icon, price }: {
           <div className="muted">
             {changes.length} of {result.tiered} items move: {ups} up, {changes.length - ups} down.
             {flips.length > 0 && <> {flips.filter((c) => c.nowShown).length} hidden items will show, {flips.filter((c) => !c.nowShown).length} shown items will hide.</>}
-            {' '}{result.thin} barely traded and {result.unpriced} unpriced items stay where they are. Colours, sounds and all other rules stay the same.
+            {' '}{result.thin} barely traded and {result.unpriced} unpriced items stay where they are. Colours and all other rules stay the same.
           </div>
           {overridden > 0 && <div className="warn-line">{overridden} of these are caught by an earlier rule in your filter, so their new tier won't show. They are marked below.</div>}
           <div className="controls lf-table-controls">

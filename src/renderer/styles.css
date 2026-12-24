@@ -185,3 +185,8 @@ button.link { background: none; color: var(--gold); padding: 0; font-size: 13px;
 .lf-limits .lf-limit input[type='number'] { width: 76px; }
 .lf-table-controls { margin: 12px 0 8px; }
 .lf-drop { display: inline-block; border: 1px solid; padding: 2px 10px; font-size: 13px; }
+.lf-sounds { margin-top: 14px; }
+.lf-sounds table { width: auto; }
+.lf-sounds td select { width: 340px; }
+.lf-sounds input[type='range'] { width: 140px; padding: 0; vertical-align: middle; accent-color: var(--gold); }
+.lf-vol { display: inline-block; width: 44px; text-align: right; color: var(--muted); font-size: 13px; }

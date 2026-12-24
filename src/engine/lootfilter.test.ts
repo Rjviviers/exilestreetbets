@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkLimits, DEFAULT_FILTER_OPTIONS, isPricedFilter, retierFilter, withHeader, type FilterOptions } from './lootfilter';
+import { applySounds, checkLimits, DEFAULT_FILTER_OPTIONS, isPricedFilter, retierFilter, withHeader, type FilterOptions } from './lootfilter';
 import type { MarketSnapshot } from './types';
 
 const FILTER = `# my notes
@@ -125,5 +125,42 @@ describe('retierFilter', () => {
     const limits = { ...DEFAULT_FILTER_OPTIONS.limits, a: { min: 2, unit: 'divine' as const } };
     expect(checkLimits(snap(), { ...DEFAULT_FILTER_OPTIONS, limits })).toMatch(/Tier A/);
     expect(() => run({}, { limits })).toThrow(/Tier A/);
+  });
+});
+
+describe('applySounds', () => {
+  const s = { file: 'ding.mp3', volume: 200 };
+  const lineDiff = (a: string, b: string) => b.split('\n').filter((l) => !a.split('\n').includes(l));
+  it('changes nothing when no tier has a sound', () => {
+    expect(applySounds(FILTER, {})).toEqual({ text: FILTER, blocks: 0 });
+  });
+  it('adds the file after the built-in sound of that tier only', () => {
+    const r = applySounds(FILTER, { s });
+    expect(r.blocks).toBe(1);
+    expect(r.text).toContain('\tPlayAlertSound 6 300\n\tCustomAlertSound "ding.mp3" 200\n\nShow # %H8');
+    expect(lineDiff(FILTER, r.text)).toEqual(['\tCustomAlertSound "ding.mp3" 200']);
+  });
+  it('replaces a custom sound the filter already has', () => {
+    const own = FILTER.replace('\tPlayAlertSound 6 300', '\tCustomAlertSound "6veryvaluable.mp3" 300');
+    const r = applySounds(own, { s });
+    expect(r.text).not.toContain('6veryvaluable');
+    expect(r.text.match(/CustomAlertSound/g)).toHaveLength(1);
+  });
+  it('skips hidden and switched-off tiers, and covers one that prices switch on', () => {
+    expect(applySounds(FILTER, { b: s, d: s }).blocks).toBe(0);
+    expect(applySounds(run({ 'Omen of Bartering': 0.05 }).text, { b: s }).blocks).toBe(1);
+  });
+  it('covers every price list, and leaves rules outside them alone', () => {
+    const two = `${FILTER}\nShow # $type->currency $tier->s !apex_stier\n\tBaseType == "Divine Orb"\n\nShow # $type->uniques $tier->t1 !u\n\tRarity Unique\n`;
+    expect(applySounds(two, { s }).blocks).toBe(2);
+  });
+  it('keeps Windows line endings, also in a block that ends the file', () => {
+    const crlf = 'Show # $type->currency $tier->s !apex_stier\r\n\tBaseType == "Divine Orb"';
+    expect(applySounds(crlf, { s }).text).toBe(`${crlf}\r\n\tCustomAlertSound "ding.mp3" 200`);
+    expect(applySounds(FILTER.replace(/\n/g, '\r\n'), { s, a: s }).text.replace(/\r\n/g, '')).not.toContain('\n');
+  });
+  it('limits the volume and refuses names that would break the filter', () => {
+    expect(applySounds(FILTER, { s: { ...s, volume: 999 } }).text).toContain('"ding.mp3" 300');
+    expect(() => applySounds(FILTER, { s: { file: 'a;b.mp3', volume: 1 } })).toThrow(/a;b/);
   });
 });

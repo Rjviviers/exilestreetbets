@@ -1,13 +1,14 @@
 import type { MarketSnapshot } from '../engine/types';
-import { DEFAULT_FILTER_OPTIONS, retierFilter, withHeader, type FilterOptions } from '../engine/lootfilter';
+import { applySounds, DEFAULT_FILTER_OPTIONS, retierFilter, TIERS, withHeader, type FilterOptions, type TierSounds } from '../engine/lootfilter';
 import { loadPref, savePref } from './format';
 
 /** Settings the Loot filter tab saves, also read after a price refresh when automatic updates are on. */
 export interface FilterSource { path: string; name: string }
-export interface LastUpdate { at: number; name: string; changes: number; league: string }
+export interface LastUpdate { at: number; name: string; changes: number; league: string; /** Tiers left on the filter's own sound because their file is gone. */ lostSounds?: string[] }
 
 export const loadSource = () => loadPref<FilterSource | null>('filter-source', null);
 export const loadAuto = () => loadPref<boolean>('filter-auto', false);
+export const loadSounds = () => loadPref<TierSounds>('filter-sounds', {});
 export const loadLast = () => loadPref<LastUpdate | null>('filter-last', null);
 export const loadFilterOptions = (): FilterOptions => {
   const o = loadPref<Partial<FilterOptions>>('filter-options', {});
@@ -23,9 +24,14 @@ export async function updateFilter(snapshot: MarketSnapshot, source: FilterSourc
   if (snapshot.source === 'sample') throw new Error('These are sample prices, not real ones.');
   const r = retierFilter(await window.exchange.readFilter(source.path), snapshot, opts);
   if (!r.groups) throw new Error(`No price tiers found in ${source.name}.`);
-  const text = withHeader(r.text, { source: source.name, league: snapshot.league, pricedAt: snapshot.fetchedAt, changes: r.changes.length });
+  // A file that is gone would leave the tier silent, or stop the filter loading, so fall back to the filter's sound.
+  const sounds = { ...loadSounds() };
+  const found = new Set(TIERS.some((t) => sounds[t]) ? (await window.exchange.listSounds()).map((s) => s.file) : []);
+  const lost = TIERS.filter((t) => sounds[t] && !found.has(sounds[t].file));
+  for (const t of lost) delete sounds[t];
+  const text = withHeader(applySounds(r.text, sounds).text, { source: source.name, league: snapshot.league, pricedAt: snapshot.fetchedAt, changes: r.changes.length });
   const saved = await window.exchange.saveFilter(source.path, text);
-  const last = { at: Date.now(), name: saved.name, changes: r.changes.length, league: snapshot.league };
+  const last = { at: Date.now(), name: saved.name, changes: r.changes.length, league: snapshot.league, lostSounds: lost.map((t) => t.toUpperCase()) };
   savePref('filter-last', last);
   return last;
 }
@@ -38,7 +44,7 @@ export async function autoUpdateFilter(snapshot: MarketSnapshot & { errors?: str
   if (snapshot.errors?.some((e) => !e.startsWith('poe2scout'))) return 'Loot filter not updated: some prices are missing.';
   try {
     const last = await updateFilter(snapshot, source, loadFilterOptions());
-    return `Loot filter updated (${last.changes} items moved). Reload it in game.`;
+    return `Loot filter updated (${last.changes} items moved). Reload it in game.${last.lostSounds?.length ? ` Sound file missing for tier ${last.lostSounds.join(', ')}.` : ''}`;
   } catch (e) {
     return `Loot filter not updated: ${errorText(e)}`;
   }

@@ -1,7 +1,7 @@
-import { app, dialog, ipcMain, type BrowserWindow } from 'electron';
+import { app, dialog, ipcMain, shell, type BrowserWindow } from 'electron';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { isPricedFilter } from '../src/engine/lootfilter';
+import { isPricedFilter, usableSoundName } from '../src/engine/lootfilter';
 
 /*
  * Loot filter files. The filter you pick is only ever read. The result goes to its own file,
@@ -82,10 +82,43 @@ async function saveFilter(source: string, text: string): Promise<{ path: string;
   return { path: target, name: `${base}${SUFFIX}` };
 }
 
+export interface SoundFile { file: string; label: string }
+
+const SOUND = /\.(mp3|wav|ogg)$/i;
+const SOUND_DEPTH = 3;
+
+/** Sound files in the filter folder and its subfolders. Ones in subfolders are named by full path. */
+async function listSounds(dir = gameDir(), depth = 0): Promise<SoundFile[]> {
+  const out: SoundFile[] = [];
+  for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory() && depth < SOUND_DEPTH) out.push(...await listSounds(p, depth + 1));
+    else if (e.isFile() && SOUND.test(e.name)) {
+      const file = depth ? p : e.name;
+      if (usableSoundName(file)) out.push({ file, label: path.relative(gameDir(), p) });
+    }
+  }
+  return depth ? out : out.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+}
+
+/** Bytes of one of the listed sounds, for the play button. Anything else on the disk is off limits. */
+async function readSound(file: string): Promise<Uint8Array> {
+  if (!(await listSounds()).some((s) => s.file === file)) throw new Error(`Can't find ${file} in the filter folder.`);
+  const p = path.resolve(gameDir(), file);
+  if ((await fs.stat(p)).size > MAX_BYTES * 2) throw new Error('That sound file is too big to play here.');
+  return fs.readFile(p);
+}
+
 export function registerLootFilter(window: () => BrowserWindow | null) {
   ipcMain.handle('filter:list', () => listFilters());
   ipcMain.handle('filter:read', (_e, file: string) => readFilter(String(file)));
   ipcMain.handle('filter:save', (_e, source: string, text: string) => saveFilter(String(source), String(text)));
+  ipcMain.handle('sound:list', () => listSounds());
+  ipcMain.handle('sound:read', (_e, file: string) => readSound(String(file)));
+  ipcMain.handle('sound:folder', async () => {
+    const err = await shell.openPath(gameDir());
+    if (err) throw new Error(`Can't open ${gameDir()}.`);
+  });
   ipcMain.handle('filter:pick', async () => {
     const opts: Electron.OpenDialogOptions = {
       title: 'Choose your loot filter', properties: ['openFile'], filters: [{ name: 'Item filters', extensions: ['filter'] }],

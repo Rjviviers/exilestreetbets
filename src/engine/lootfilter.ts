@@ -293,3 +293,38 @@ export function withHeader(text: string, info: { source: string; league: string;
     '', '',
   ].join(eol) + body;
 }
+
+/** A sound file for one tier. `file` is what goes in the filter: a name in the filter folder, or a full path. */
+export interface TierSound { file: string; volume: number }
+export type TierSounds = Partial<Record<TierKey, TierSound>>;
+export const MAX_VOLUME = 300;
+
+/** The game reads ";" as "or" between several files, and a quote or line break would end the value. */
+export const usableSoundName = (file: string) => Boolean(file) && !/[";\r\n]/.test(file);
+
+/**
+ * Give every shown block of a price tier its own sound file, in all tier lists at once. Run it after retierFilter,
+ * so tiers that were switched on are covered. PlayAlertSound lines stay: CustomAlertSound overrides them.
+ */
+export function applySounds(text: string, sounds: TierSounds): { text: string; blocks: number } {
+  const lines = text.split('\n');
+  const eol = lines[0]?.endsWith('\r') ? '\r' : '';
+  const blocks = parseBlocks(lines);
+  const priced = new Set(blocks.filter((b) => isTier(b.tier) && b.simple && b.bases?.exact).map((b) => b.type));
+  let count = 0;
+  for (const b of blocks.sort((x, y) => y.start - x.start)) {
+    const sound = isTier(b.tier) && priced.has(b.type) && b.show && !b.commented ? sounds[b.tier] : undefined;
+    if (!sound) continue;
+    if (!usableSoundName(sound.file)) throw new Error(`The game can't use a sound file called ${sound.file}.`);
+    const volume = Math.round(Math.min(MAX_VOLUME, Math.max(0, Number.isFinite(sound.volume) ? sound.volume : MAX_VOLUME)));
+    const kept = lines.slice(b.start, b.end).filter((l) => !/^\s*CustomAlertSound(Optional)?\b/.test(l));
+    const after = kept.findIndex((l) => /^\s*PlayAlertSound\b/.test(l));
+    // A file's very last line has no line ending of its own to keep.
+    const last = after < 0 && b.end === lines.length;
+    if (last && eol && !kept[kept.length - 1].endsWith(eol)) kept[kept.length - 1] += eol;
+    kept.splice(after < 0 ? kept.length : after + 1, 0, `\tCustomAlertSound "${sound.file}" ${volume}${last ? '' : eol}`);
+    lines.splice(b.start, b.end - b.start, ...kept);
+    count++;
+  }
+  return { text: lines.join('\n'), blocks: count };
+}

@@ -7,6 +7,9 @@ contextBridge.exposeInMainWorld('exchange', {
   pickFilter: () => ipcRenderer.invoke('filter:pick'),
   readFilter: (path: string) => ipcRenderer.invoke('filter:read', path),
   saveFilter: (source: string, text: string) => ipcRenderer.invoke('filter:save', source, text),
+  listSounds: () => ipcRenderer.invoke('sound:list'),
+  readSound: (file: string) => ipcRenderer.invoke('sound:read', file),
+  openSoundFolder: () => ipcRenderer.invoke('sound:folder'),
   watchClipboard: (on: boolean) => ipcRenderer.invoke('clipboard:watch', on),
   onClipboard: (cb: (text: string) => void) => {
     const fn = (_e: unknown, text: string) => cb(String(text));

@@ -1,10 +1,10 @@
 import type { MarketSnapshot } from '../engine/types';
-import { applySounds, DEFAULT_FILTER_OPTIONS, retierFilter, TIERS, withHeader, type FilterOptions, type TierSounds } from '../engine/lootfilter';
+import { applySounds, autoUpdateDue, DEFAULT_FILTER_OPTIONS, retierFilter, TIERS, withHeader, type FilterOptions, type TierSounds } from '../engine/lootfilter';
 import { loadPref, savePref } from './format';
 
 /** Settings the Loot filter tab saves, also read after a price refresh when automatic updates are on. */
 export interface FilterSource { path: string; name: string }
-export interface LastUpdate { at: number; name: string; changes: number; league: string; /** Tiers left on the filter's own sound because their file is gone. */ lostSounds?: string[] }
+export interface LastUpdate { at: number; name: string; changes: number; league: string; /** The original it was made from, and that file's time. */ source?: string; modified?: number; /** Tiers left on the filter's own sound because their file is gone. */ lostSounds?: string[] }
 
 export const loadSource = () => loadPref<FilterSource | null>('filter-source', null);
 export const loadAuto = () => loadPref<boolean>('filter-auto', false);
@@ -22,6 +22,8 @@ export const errorText = (e: unknown) => ((e as Error)?.message ?? String(e)).re
 export async function updateFilter(snapshot: MarketSnapshot, source: FilterSource, opts: FilterOptions): Promise<LastUpdate> {
   if (!window.exchange) throw new Error('Only the desktop app can save filters.');
   if (snapshot.source === 'sample') throw new Error('These are sample prices, not real ones.');
+  // Taken before reading, so a change made in between is picked up by the next check.
+  const modified = (await window.exchange.filterModified(source.path)) ?? undefined;
   const r = retierFilter(await window.exchange.readFilter(source.path), snapshot, opts);
   if (!r.groups) throw new Error(`No price tiers found in ${source.name}.`);
   // A file that is gone would leave the tier silent, or stop the filter loading, so fall back to the filter's sound.
@@ -31,9 +33,18 @@ export async function updateFilter(snapshot: MarketSnapshot, source: FilterSourc
   for (const t of lost) delete sounds[t];
   const text = withHeader(applySounds(r.text, sounds).text, { source: source.name, league: snapshot.league, pricedAt: snapshot.fetchedAt, changes: r.changes.length });
   const saved = await window.exchange.saveFilter(source.path, text);
-  const last = { at: Date.now(), name: saved.name, changes: r.changes.length, league: snapshot.league, lostSounds: lost.map((t) => t.toUpperCase()) };
+  const last = { at: Date.now(), name: saved.name, changes: r.changes.length, league: snapshot.league, source: source.path, modified, lostSounds: lost.map((t) => t.toUpperCase()) };
   savePref('filter-last', last);
   return last;
+}
+
+/** Is it time for an automatic update? `triedAt` is when the last automatic try started. */
+export async function filterUpdateDue(triedAt?: number): Promise<boolean> {
+  const source = loadSource();
+  if (!window.exchange || !source || !loadAuto()) return false;
+  const last = loadLast();
+  const modified = (await window.exchange.filterModified(source.path)) ?? undefined;
+  return autoUpdateDue({ now: Date.now(), savedAt: last?.at, triedAt, modified, usedModified: last?.source === source.path ? last.modified : undefined });
 }
 
 /** Runs after fresh prices arrive. Returns a line for the status bar, or '' when automatic updates are off. */

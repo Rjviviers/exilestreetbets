@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactElement } from 'react';
 import type { MarketItem, MarketSnapshot } from '../engine/types';
-import { checkLimits, DEFAULT_FILTER_OPTIONS, retierFilter, type FilterOptions, type FilterResult, type PriceUnit, type TierStyle } from '../engine/lootfilter';
+import { AUTO_UPDATE_HOURS, checkLimits, DEFAULT_FILTER_OPTIONS, retierFilter, type FilterOptions, type FilterResult, type PriceUnit, type TierStyle } from '../engine/lootfilter';
 import { savePref } from './format';
 import { errorText, loadAuto, loadFilterOptions, loadLast, loadSource, updateFilter, type FilterSource } from './lootfilterStore';
 import { TierSoundsPanel } from './TierSounds';
@@ -121,8 +121,8 @@ export function LootFilter({ snapshot, byId, Icon, price }: {
         </label>
         <button className="ghost" onClick={choose}>Browse...</button>
         <button onClick={save} disabled={!result?.groups || saving || sample}>{saving ? 'Saving...' : 'Update my filter'}</button>
-        <label className="check" title="Uses the settings on this page. Runs whenever the app gets fresh prices.">
-          <input type="checkbox" checked={auto} disabled={!source} onChange={(e) => setAuto(e.target.checked)} /> Update after every price refresh
+        <label className="check" title="While the app is open. Gets fresh prices and uses the settings on this page. Also runs after a price refresh, and when your original filter changes.">
+          <input type="checkbox" checked={auto} disabled={!source} onChange={(e) => setAuto(e.target.checked)} /> Update every {AUTO_UPDATE_HOURS} hours
         </label>
       </section>
 
@@ -132,6 +132,7 @@ export function LootFilter({ snapshot, byId, Icon, price }: {
         <div className="lf-saved">
           Saved <strong>{last.name}</strong> on {new Date(last.at).toLocaleString()}, {last.changes} items moved, {last.league} prices.
           {last.lostSounds && last.lostSounds.length > 0 && <div>The sound file for tier {last.lostSounds.join(', ')} is missing, so the filter's own sound was used.</div>}
+          {auto && <div>Next automatic update around {new Date(Math.max(Date.now(), last.at + AUTO_UPDATE_HOURS * 3_600_000)).toLocaleTimeString([], { timeStyle: 'short' })}, while the app is open.</div>}
           <div className="muted">In game: Options, Game, Item Filter. Pick this file once. After later updates, press the reload button next to it.</div>
         </div>
       )}

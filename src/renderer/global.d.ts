@@ -15,6 +15,8 @@ declare global {
       /** Open a file dialog; null when cancelled. */
       pickFilter(): Promise<FilterFile | null>;
       readFilter(path: string): Promise<string>;
+      /** File time of a filter in ms, null when it is gone. */
+      filterModified(path: string): Promise<number | null>;
       /** Write the live-price copy of `source`. The original is never changed. */
       saveFilter(source: string, text: string): Promise<{ path: string; name: string }>;
       listSounds(): Promise<SoundFile[]>;

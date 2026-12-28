@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MarketItem, MarketSnapshot, Route, RouteOptions } from '../engine/types';
 import { CASH_OUT, DEFAULT_OPTIONS, findRoutes } from '../engine/routes';
 import { searchItems } from '../engine/search';
@@ -10,7 +10,7 @@ import type { Holding } from '../engine/convert';
 import type { Holding as TrackedHolding } from '../engine/portfolio';
 import { Holdings } from './Holdings';
 import { LootFilter } from './LootFilter';
-import { autoUpdateFilter } from './lootfilterStore';
+import { autoUpdateFilter, filterUpdateDue } from './lootfilterStore';
 import { Dashboard, type ToolView } from './Dashboard';
 import { recordHoldingsValue } from './history';
 
@@ -107,6 +107,20 @@ export function App() {
       refresh(false, pickLeague);
     }).catch(() => refresh(false, league || 'Standard'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the loot filter current while the app is open. Checked every minute against the clock, so it also catches up
+  // after the PC slept.
+  const filterTriedAt = useRef<number | undefined>(undefined);
+  const autoUpdate = useRef<() => Promise<void>>(async () => {});
+  autoUpdate.current = async () => {
+    if (loading || snapshot?.source === 'sample' || !(await filterUpdateDue(filterTriedAt.current))) return;
+    filterTriedAt.current = Date.now();
+    await refresh(true, snapshot?.league ?? league);
+  };
+  useEffect(() => {
+    const t = setInterval(() => void autoUpdate.current(), 60_000);
+    return () => clearInterval(t);
   }, []);
 
   const byId = useMemo(() => new Map((snapshot?.items ?? []).map((i) => [i.id, i])), [snapshot]);

@@ -294,6 +294,32 @@ export function withHeader(text: string, info: { source: string; league: string;
   ].join(eol) + body;
 }
 
+/** How often the live-price copy is rebuilt while the app is open. FilterBlade refreshes its own economy tiers this often too. */
+export const AUTO_UPDATE_HOURS = 4;
+const RETRY_MS = 30 * 60_000;
+const SETTLE_MS = 10_000;
+
+/**
+ * Should the live-price copy be rebuilt now? Yes when it is 4 hours old, or when the original file changed (you saved a
+ * new export, or the game downloaded a newer version of a filter you follow). A failed try is repeated after 30 minutes.
+ */
+export function autoUpdateDue(s: {
+  now: number;
+  /** When the copy was last saved, and when the last automatic try started. */
+  savedAt?: number;
+  triedAt?: number;
+  /** File time of the original now, and when the copy was made from it. */
+  modified?: number;
+  usedModified?: number;
+}): boolean {
+  const failed = s.triedAt !== undefined && (s.savedAt === undefined || s.savedAt < s.triedAt);
+  if (failed && s.now - s.triedAt! < RETRY_MS) return false;
+  if (s.savedAt === undefined || s.now - s.savedAt >= AUTO_UPDATE_HOURS * 3_600_000) return true;
+  if (s.modified === undefined || s.usedModified === undefined || s.modified === s.usedModified) return false;
+  const age = s.now - s.modified;
+  return age < 0 || age >= SETTLE_MS; // give a file that is still being written a moment
+}
+
 /** A sound file for one tier. `file` is what goes in the filter: a name in the filter folder, or a full path. */
 export interface TierSound { file: string; volume: number }
 export type TierSounds = Partial<Record<TierKey, TierSound>>;

@@ -112,6 +112,10 @@ async function readSound(file: string): Promise<Uint8Array> {
 export function registerLootFilter(window: () => BrowserWindow | null) {
   ipcMain.handle('filter:list', () => listFilters());
   ipcMain.handle('filter:read', (_e, file: string) => readFilter(String(file)));
+  ipcMain.handle('filter:modified', async (_e, file: string) => {
+    if (!/\.filter$/i.test(String(file)) && !isOnline(String(file))) return null;
+    return fs.stat(String(file)).then((s) => s.mtimeMs, () => null);
+  });
   ipcMain.handle('filter:save', (_e, source: string, text: string) => saveFilter(String(source), String(text)));
   ipcMain.handle('sound:list', () => listSounds());
   ipcMain.handle('sound:read', (_e, file: string) => readSound(String(file)));

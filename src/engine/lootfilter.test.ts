@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applySounds, checkLimits, DEFAULT_FILTER_OPTIONS, isPricedFilter, retierFilter, withHeader, type FilterOptions } from './lootfilter';
+import { autoUpdateDue, applySounds, checkLimits, DEFAULT_FILTER_OPTIONS, isPricedFilter, retierFilter, withHeader, type FilterOptions } from './lootfilter';
 import type { MarketSnapshot } from './types';
 
 const FILTER = `# my notes
@@ -162,5 +162,28 @@ describe('applySounds', () => {
   it('limits the volume and refuses names that would break the filter', () => {
     expect(applySounds(FILTER, { s: { ...s, volume: 999 } }).text).toContain('"ding.mp3" 300');
     expect(() => applySounds(FILTER, { s: { file: 'a;b.mp3', volume: 1 } })).toThrow(/a;b/);
+  });
+});
+
+describe('autoUpdateDue', () => {
+  const H = 3_600_000;
+  const now = 100 * H;
+  it('runs every 4 hours, and straight away when nothing was saved yet', () => {
+    expect(autoUpdateDue({ now })).toBe(true);
+    expect(autoUpdateDue({ now, savedAt: now - 4 * H + 1 })).toBe(false);
+    expect(autoUpdateDue({ now, savedAt: now - 4 * H })).toBe(true);
+  });
+  it('runs early when the original file changed and has settled', () => {
+    const s = { now, savedAt: now - H, usedModified: now - 9 * H };
+    expect(autoUpdateDue({ ...s, modified: now - 9 * H })).toBe(false);
+    expect(autoUpdateDue({ ...s, modified: now - 2000 })).toBe(false);
+    expect(autoUpdateDue({ ...s, modified: now - 20_000 })).toBe(true);
+    expect(autoUpdateDue({ ...s, modified: undefined })).toBe(false);
+  });
+  it('waits 30 minutes after a failed try', () => {
+    expect(autoUpdateDue({ now, savedAt: now - 5 * H, triedAt: now - H / 4 })).toBe(false);
+    expect(autoUpdateDue({ now, savedAt: now - 5 * H, triedAt: now - H / 2 })).toBe(true);
+    // a try that worked doesn't hold back a changed original
+    expect(autoUpdateDue({ now, savedAt: now - H / 5, triedAt: now - H / 4, usedModified: 1, modified: now - H / 10 })).toBe(true);
   });
 });

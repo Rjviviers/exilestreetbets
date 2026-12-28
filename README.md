@@ -112,7 +112,11 @@ them, because those label every block with its tier (`$type->currency->omen $tie
 3. Press **Update my filter**. In game, pick the new file once under Options, Game, Item Filter. After later updates,
    press the reload button next to it.
 
-**Update after every price refresh** does step 3's saving for you whenever fresh prices arrive.
+**Update every 4 hours** does step 3's saving for you while the app is open: it gets fresh prices and rebuilds the file.
+It also runs after every price refresh, and within a minute or so when your original filter changes, for example when the
+game downloads a newer version of a filter you follow. If it fails it tries again after 30 minutes. The app does not
+download from FilterBlade itself: FilterBlade has no public API for that, and its own auto-updater is a paid feature.
+In game you still press the reload button to see the new version.
 
 **Tier sounds** gives each tier (S to E) its own mp3, wav or ogg from the filter folder or a subfolder. Choose sound opens
 a window where clicking a sound plays it and the button under it uses it for that tier. Each tier has a volume

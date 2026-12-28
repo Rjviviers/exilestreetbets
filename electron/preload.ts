@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('exchange', {
   listFilters: () => ipcRenderer.invoke('filter:list'),
   pickFilter: () => ipcRenderer.invoke('filter:pick'),
   readFilter: (path: string) => ipcRenderer.invoke('filter:read', path),
+  filterModified: (path: string) => ipcRenderer.invoke('filter:modified', path),
   saveFilter: (source: string, text: string) => ipcRenderer.invoke('filter:save', source, text),
   listSounds: () => ipcRenderer.invoke('sound:list'),
   readSound: (file: string) => ipcRenderer.invoke('sound:read', file),
